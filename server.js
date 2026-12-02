@@ -1357,7 +1357,7 @@ export function createApp(options = {}) {
   const HOMELAB_NODES = [
     { id: 'server', name: 'server', ip: process.env.PVE1_HOST || '10.0.0.2', role: 'Primary Cluster Host', specs: 'Proxmox VE 9.2 · i5-10400 · 16 GB RAM · NVMe + 3x500 GB HDD' },
     { id: 'pve2', name: 'pve2', ip: process.env.PVE2_HOST || '10.0.0.220', role: 'Minecraft Node (CT 200)', specs: 'Proxmox VE 9.2 · IdeaPad i7-1165G7 · 16 GB RAM · 500 GB NVMe' },
-    { id: 'pve3', name: 'pve3', ip: process.env.PVE3_HOST || '100.125.47.108', role: process.env.PVE3_ROLE || 'Office AI & Lab Node (CT 301–303)', specs: process.env.PVE3_SPECS || 'Proxmox VE 9.3 · Lenovo i7-14700 · 16 GB RAM · 500 GB SSD · Tailscale' },
+    { id: 'pve3', name: 'pve3', ip: process.env.PVE3_HOST || '100.125.47.108', role: process.env.PVE3_ROLE || 'Office AI, Builders & Lab Node (CT 301–305)', specs: process.env.PVE3_SPECS || 'Proxmox VE 9.3 · Lenovo i7-14700 · 16 GB RAM · 500 GB SSD · Tailscale' },
   ];
   const probeHostPort = async (ip, port) => {
     if (isTailscaleIpv4(ip) && hostConfigured()) {
@@ -1431,14 +1431,14 @@ export function createApp(options = {}) {
     },
     {
       id: 'lab-preview',
-      name: 'CT 303 Lab Live Preview',
-      subtitle: 'Sandbox preview port for experimental site builds & overnight AI work on pve3-lab.',
+      name: 'CT 303 Autonomous AI Fork (:8080)',
+      subtitle: 'Standalone 24/7 AI experiment forked 2026-12-02 (free Ollama qwen3:8b + 10%-reserve cloud quota burner).',
       guest: 'CT 303 · lab (10.30.0.13)',
-      url: `http://${PVE3_IP}:8080`,
+      url: `https://${PVE3_TS_HOST}:8080`,
       probeHost: PVE3_IP,
       probePort: 8080,
       scope: 'Tailscale :8080',
-      tags: ['Lab Sandbox', 'lab-reset', 'Optional Preview'],
+      tags: ['24/7 AI Fork', '10% Reserve', 'Isolated'],
       optional: true,
     },
   ];
@@ -1549,13 +1549,15 @@ export function createApp(options = {}) {
         mode: hostUp ? 'proxmox' : 'windows_or_offline',
         specs: 'Lenovo ThinkCentre neo 50t Gen 5 · i7-14700 (28 threads) · 16 GB RAM · 500 GB SATA SSD',
         network: 'Isolated bridge vmbr1 (10.30.0.1/24) · Tailscale 100.125.47.108',
-        backupSchedule: 'Nightly 02:30 (CT 302 + CT 303) → server:/mnt/backup2/pve3',
+        backupSchedule: 'Nightly 02:30 (CT 302, CT 303, CT 304) → server:/mnt/backup2/pve3',
         dualBoot: 'Proxmox VE 9.3 default · Reboot to Windows once via Telegram /windows yes',
       },
       guests: [
         { id: 301, name: 'ai', ip: '10.30.0.11', resources: 'All cores (cpuunits 50) · 9 GB RAM · 60 GB', role: 'Ollama + Open WebUI', status: aiUp ? 'running' : hostUp ? 'stopped' : 'offline', url: `https://${PVE3_TS_HOST}` },
         { id: 302, name: 'kuma', ip: '10.30.0.12', resources: '2 cores · 1 GB RAM', role: 'Uptime Kuma (outside monitor)', status: kumaUp ? 'running' : hostUp ? 'stopped' : 'offline', url: `https://${PVE3_TS_HOST}:8443` },
-        { id: 303, name: 'lab', ip: '10.30.0.13', resources: '8 cores · 4 GB RAM · 40 GB', role: 'Disposable AI & build sandbox (ssh pve3-lab · lab-reset)', status: labPreviewUp ? 'preview-live' : hostUp ? 'ready' : 'offline', url: labPreviewUp ? `http://${PVE3_IP}:8080` : null },
+        { id: 303, name: 'lab', ip: '10.30.0.13', resources: '8 cores · 4 GB RAM · 40 GB', role: 'Isolated 24/7 AI Site Experiment (:8080 · lab-autodev)', status: labPreviewUp ? 'preview-live' : hostUp ? 'ready' : 'offline', url: labPreviewUp ? `https://${PVE3_TS_HOST}:8080` : null },
+        { id: 304, name: 'ai-worker', ip: '10.30.0.14', resources: '4 cores · 1.5 GB RAM · 16 GB', role: 'GitHub Actions runner + Gemini CLI (moved from CT 107)', status: hostUp ? 'running' : 'offline', url: null },
+        { id: 305, name: 'playwright', ip: '10.30.0.15', resources: '8 cores · 3 GB RAM · 24 GB', role: 'Headless Chromium QA & fast Vite/Node build runner', status: hostUp ? 'running' : 'offline', url: null },
       ],
       ollama: {
         online: ollama.online || Boolean(byId['ollama-api']?.online),

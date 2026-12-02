@@ -57,7 +57,7 @@ test('/api/nodes probes LAN nodes via tcpProbe and Tailscale pve3 via hostAgent'
     assert.equal(pve3.ip, '100.125.47.108');
     assert.equal(pve3.online, true);
     assert.equal(pve3.ms, 34);
-    assert.match(pve3.role, /Office AI & Lab Node/);
+    assert.match(pve3.role, /Office AI/);
     assert.equal(hostCalls.length, 1);
     assert.equal(hostCalls[0].apiPath, '/probe?host=100.125.47.108&port=8006');
     assert.equal(tcpCalls.length, 2);
@@ -104,9 +104,11 @@ test('/api/pve3 returns pve3 dashboards, local dashboards, guests and ollama mod
     assert.equal(res.body.node.id, 'pve3');
     assert.equal(res.body.node.online, true);
     assert.equal(res.body.node.mode, 'proxmox');
-    assert.equal(res.body.guests.length, 3);
+    assert.equal(res.body.guests.length, 5);
     assert.equal(res.body.guests[0].status, 'running');
     assert.equal(res.body.guests[2].status, 'ready');
+    assert.equal(res.body.guests[3].name, 'ai-worker');
+    assert.equal(res.body.guests[4].name, 'playwright');
     assert.equal(res.body.ollama.online, true);
     assert.equal(res.body.ollama.busy, false);
     assert.equal(res.body.ollama.models[0].name, 'qwen3:8b');
