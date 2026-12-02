@@ -82,3 +82,36 @@ test('/api/nodes falls back to tcpProbe when hostAgent /probe errors', async () 
     assert.equal(tcpCalls.length, 3);
   });
 });
+
+test('/api/pve3 returns pve3 dashboards, local dashboards, guests and ollama models', async () => {
+  await withServer({
+    tcpProbeImpl: async (host, port) => ({ online: host.startsWith('10.0.0.'), ms: port === 3005 ? 4 : 2 }),
+    hostAgentImpl: async (_method, apiPath) => {
+      if (apiPath.startsWith('/ollama')) {
+        return {
+          online: true,
+          models: [{ name: 'qwen3:8b', size: 5225388164, parameterSize: '8.2B', quantization: 'Q4_K_M', capabilities: ['completion', 'thinking'] }],
+          loaded: [],
+        };
+      }
+      const m = /port=(\d+)/.exec(apiPath);
+      const port = m ? Number(m[1]) : 8006;
+      return { online: port !== 8080, ms: 28 };
+    },
+  }, async (base) => {
+    const res = await getJson(`${base}/api/pve3`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.node.id, 'pve3');
+    assert.equal(res.body.node.online, true);
+    assert.equal(res.body.node.mode, 'proxmox');
+    assert.equal(res.body.guests.length, 3);
+    assert.equal(res.body.guests[0].status, 'running');
+    assert.equal(res.body.guests[2].status, 'ready');
+    assert.equal(res.body.ollama.online, true);
+    assert.equal(res.body.ollama.busy, false);
+    assert.equal(res.body.ollama.models[0].name, 'qwen3:8b');
+    assert.ok(res.body.pve3Dashboards.some((d) => d.id === 'open-webui' && d.online === true));
+    assert.ok(res.body.localDashboards.some((d) => d.id === 'mission-control' && d.online === true));
+    assert.ok(res.body.localDashboards.some((d) => d.id === 'ttyd-shell' && d.online === true));
+  });
+});

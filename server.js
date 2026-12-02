@@ -1359,20 +1359,212 @@ export function createApp(options = {}) {
     { id: 'pve2', name: 'pve2', ip: process.env.PVE2_HOST || '10.0.0.220', role: 'Minecraft Node (CT 200)', specs: 'Proxmox VE 9.2 · IdeaPad i7-1165G7 · 16 GB RAM · 500 GB NVMe' },
     { id: 'pve3', name: 'pve3', ip: process.env.PVE3_HOST || '100.125.47.108', role: process.env.PVE3_ROLE || 'Office AI & Lab Node (CT 301–303)', specs: process.env.PVE3_SPECS || 'Proxmox VE 9.3 · Lenovo i7-14700 · 16 GB RAM · 500 GB SSD · Tailscale' },
   ];
-  const probeOneNode = async (n) => {
-    if (isTailscaleIpv4(n.ip) && hostConfigured()) {
+  const probeHostPort = async (ip, port) => {
+    if (isTailscaleIpv4(ip) && hostConfigured()) {
       try {
-        const res = await hostAgent('GET', `/probe?host=${encodeURIComponent(n.ip)}&port=8006`, undefined, 3000);
+        const res = await hostAgent('GET', `/probe?host=${encodeURIComponent(ip)}&port=${Number(port)}`, undefined, 3000);
         if (res && typeof res.online === 'boolean') return { online: res.online, ms: Number(res.ms) || 0 };
       } catch { /* fall back to direct tcpProbe if host-agent not updated yet */ }
     }
-    return tcpProbe(n.ip, 8006, 1500);
+    return tcpProbe(ip, port, 1500);
   };
+  const probeOneNode = (n) => probeHostPort(n.ip, 8006);
   const probeNodes = async () => {
     const results = await Promise.all(HOMELAB_NODES.map(probeOneNode));
     return {
       updatedAt: new Date().toISOString(),
       nodes: HOMELAB_NODES.map((n, i) => ({ ...n, port: 8006, online: results[i].online, ms: results[i].ms, url: `https://${n.ip}:8006` })),
+    };
+  };
+  // ---------- /api/pve3: pve3 node + Tailscale/LAN local dashboards + Ollama status (cached 15 s) ----------
+  const PVE3_IP = process.env.PVE3_HOST || '100.125.47.108';
+  const PVE3_TS_HOST = process.env.PVE3_TS_HOST || 'pve3.bluebuck-tailor.ts.net';
+  const CT111_TS_IP = process.env.CT111_TS_IP || '100.87.8.65';
+  const CT111_LAN_IP = process.env.CT111_LAN_IP || '10.0.0.152';
+  const PVE1_TS_IP = process.env.PVE1_TS_IP || '100.82.44.89';
+  const PVE1_LAN_IP = process.env.PVE1_HOST || '10.0.0.2';
+  const PVE2_LAN_IP = process.env.PVE2_HOST || '10.0.0.220';
+  const PVE3_DASHBOARDS = [
+    {
+      id: 'open-webui',
+      name: 'Open WebUI',
+      subtitle: 'Private ChatGPT-style UI backed by local Ollama models on CT 301.',
+      guest: 'CT 301 · ai (10.30.0.11)',
+      url: `https://${PVE3_TS_HOST}`,
+      probeHost: PVE3_IP,
+      probePort: 443,
+      scope: 'Tailscale',
+      tags: ['Tailscale HTTPS', 'Ollama UI', 'Zero Cloud Cost'],
+    },
+    {
+      id: 'uptime-kuma',
+      name: 'Uptime Kuma',
+      subtitle: 'External uptime monitor checking avrahamarazi.com & avraham.dev from the office ISP.',
+      guest: 'CT 302 · kuma (10.30.0.12)',
+      url: `https://${PVE3_TS_HOST}:8443`,
+      probeHost: PVE3_IP,
+      probePort: 8443,
+      scope: 'Tailscale :8443',
+      tags: ['Outside ISP', '8 HTTP Checks', 'Telegram Alerts'],
+    },
+    {
+      id: 'pve3-proxmox',
+      name: 'PVE3 Proxmox VE',
+      subtitle: 'Hypervisor console for CT 301–303, snapshots, storage and dual-boot state.',
+      guest: 'Host · pve3',
+      url: `https://${PVE3_IP}:8006`,
+      probeHost: PVE3_IP,
+      probePort: 8006,
+      scope: 'Tailscale :8006',
+      tags: ['PVE 9.3', '28 Threads', '16 GB RAM'],
+    },
+    {
+      id: 'ollama-api',
+      name: 'Ollama Local LLM API',
+      subtitle: 'Raw local inference endpoint for homelab agents, bulk jobs and overnight workers.',
+      guest: 'CT 301 · ai (10.30.0.11)',
+      url: `http://${PVE3_IP}:11434`,
+      probeHost: PVE3_IP,
+      probePort: 11434,
+      scope: 'Tailscale :11434',
+      tags: ['REST API', 'gemma3:4b', 'qwen3:8b'],
+    },
+    {
+      id: 'lab-preview',
+      name: 'CT 303 Lab Live Preview',
+      subtitle: 'Sandbox preview port for experimental site builds & overnight AI work on pve3-lab.',
+      guest: 'CT 303 · lab (10.30.0.13)',
+      url: `http://${PVE3_IP}:8080`,
+      probeHost: PVE3_IP,
+      probePort: 8080,
+      scope: 'Tailscale :8080',
+      tags: ['Lab Sandbox', 'lab-reset', 'Optional Preview'],
+      optional: true,
+    },
+  ];
+  const LOCAL_DASHBOARDS = [
+    {
+      id: 'mission-control',
+      name: 'Mission Control Hub',
+      subtitle: 'Agent task queue, schedules and multi-agent coordination on CT 111.',
+      guest: 'CT 111 · agents-hub',
+      url: `http://${CT111_TS_IP}:3005`,
+      altUrl: `http://${CT111_LAN_IP}:3005`,
+      probeHost: CT111_LAN_IP,
+      probePort: 3005,
+      scope: 'Tailscale / LAN',
+    },
+    {
+      id: 'ttyd-shell',
+      name: 'Agents Hub Web Shell (ttyd)',
+      subtitle: 'Browser tmux root terminal on CT 111 for phone SSH, herdr and quick commands.',
+      guest: 'CT 111 · agents-hub',
+      url: `http://${CT111_TS_IP}:7681`,
+      probeHost: CT111_TS_IP,
+      probePort: 7681,
+      scope: 'Tailscale :7681',
+    },
+    {
+      id: 'graphify-mcp',
+      name: 'Graphify Code-Map MCP',
+      subtitle: 'Knowledge-graph MCP server indexing all homelab repositories.',
+      guest: 'CT 111 · agents-hub',
+      url: `http://${CT111_TS_IP}:8077`,
+      probeHost: CT111_TS_IP,
+      probePort: 8077,
+      scope: 'Tailscale :8077',
+    },
+    {
+      id: 'crafty-local',
+      name: 'Crafty Controller 4',
+      subtitle: 'Minecraft server panel, console, backups and playit slots on CT 200.',
+      guest: 'CT 200 · pve2',
+      url: 'https://crafty.avrahamarazi.com',
+      altUrl: `https://${MC_HOST}:8443`,
+      probeHost: MC_HOST,
+      probePort: CRAFTY_PORT,
+      scope: 'Public / LAN',
+    },
+    {
+      id: 'server-proxmox',
+      name: 'server Proxmox VE (Home)',
+      subtitle: 'Main home hypervisor running CTs 100–113, reverse proxy and NVMe/HDD pools.',
+      guest: 'Host · server',
+      url: `https://${PVE1_TS_IP}:8006`,
+      altUrl: `https://${PVE1_LAN_IP}:8006`,
+      probeHost: PVE1_LAN_IP,
+      probePort: 8006,
+      scope: 'Tailscale / LAN',
+    },
+    {
+      id: 'pve2-proxmox',
+      name: 'pve2 Proxmox VE (Minecraft)',
+      subtitle: 'Dedicated Lenovo IdeaPad node hosting CT 200 Minecraft.',
+      guest: 'Host · pve2',
+      url: `https://${PVE2_LAN_IP}:8006`,
+      probeHost: PVE2_LAN_IP,
+      probePort: 8006,
+      scope: 'Home LAN :8006',
+    },
+  ];
+  const fetchOllama = async () => {
+    if (!hostConfigured()) return { online: false, models: [], loaded: [] };
+    try {
+      const res = await hostAgent('GET', `/ollama?host=${encodeURIComponent(PVE3_IP)}`, undefined, 3500);
+      if (res && Array.isArray(res.models)) {
+        return { online: Boolean(res.online), models: res.models, loaded: Array.isArray(res.loaded) ? res.loaded : [] };
+      }
+    } catch { /* host-agent may not support /ollama yet */ }
+    return { online: false, models: [], loaded: [] };
+  };
+  const probePve3 = async () => {
+    const [pve3Checks, localChecks, ollama] = await Promise.all([
+      Promise.all(PVE3_DASHBOARDS.map((d) => probeHostPort(d.probeHost, d.probePort))),
+      Promise.all(LOCAL_DASHBOARDS.map((d) => probeHostPort(d.probeHost, d.probePort))),
+      fetchOllama(),
+    ]);
+    const pve3Dashboards = PVE3_DASHBOARDS.map((d, i) => ({
+      id: d.id, name: d.name, subtitle: d.subtitle, guest: d.guest, url: d.url,
+      port: d.probePort, scope: d.scope, tags: d.tags, optional: Boolean(d.optional),
+      online: pve3Checks[i].online, ms: pve3Checks[i].ms,
+    }));
+    const localDashboards = LOCAL_DASHBOARDS.map((d, i) => ({
+      id: d.id, name: d.name, subtitle: d.subtitle, guest: d.guest, url: d.url, altUrl: d.altUrl || null,
+      port: d.probePort, scope: d.scope, online: localChecks[i].online, ms: localChecks[i].ms,
+    }));
+    const byId = Object.fromEntries(pve3Dashboards.map((d) => [d.id, d]));
+    const hostUp = Boolean(byId['pve3-proxmox']?.online);
+    const aiUp = Boolean(byId['open-webui']?.online || byId['ollama-api']?.online);
+    const kumaUp = Boolean(byId['uptime-kuma']?.online);
+    const labPreviewUp = Boolean(byId['lab-preview']?.online);
+    return {
+      updatedAt: new Date().toISOString(),
+      node: {
+        id: 'pve3',
+        name: 'pve3',
+        ip: PVE3_IP,
+        tsHost: PVE3_TS_HOST,
+        online: hostUp,
+        ms: byId['pve3-proxmox']?.ms ?? null,
+        mode: hostUp ? 'proxmox' : 'windows_or_offline',
+        specs: 'Lenovo ThinkCentre neo 50t Gen 5 · i7-14700 (28 threads) · 16 GB RAM · 500 GB SATA SSD',
+        network: 'Isolated bridge vmbr1 (10.30.0.1/24) · Tailscale 100.125.47.108',
+        backupSchedule: 'Nightly 02:30 (CT 302 + CT 303) → server:/mnt/backup2/pve3',
+        dualBoot: 'Proxmox VE 9.3 default · Reboot to Windows once via Telegram /windows yes',
+      },
+      guests: [
+        { id: 301, name: 'ai', ip: '10.30.0.11', resources: 'All cores (cpuunits 50) · 9 GB RAM · 60 GB', role: 'Ollama + Open WebUI', status: aiUp ? 'running' : hostUp ? 'stopped' : 'offline', url: `https://${PVE3_TS_HOST}` },
+        { id: 302, name: 'kuma', ip: '10.30.0.12', resources: '2 cores · 1 GB RAM', role: 'Uptime Kuma (outside monitor)', status: kumaUp ? 'running' : hostUp ? 'stopped' : 'offline', url: `https://${PVE3_TS_HOST}:8443` },
+        { id: 303, name: 'lab', ip: '10.30.0.13', resources: '8 cores · 4 GB RAM · 40 GB', role: 'Disposable AI & build sandbox (ssh pve3-lab · lab-reset)', status: labPreviewUp ? 'preview-live' : hostUp ? 'ready' : 'offline', url: labPreviewUp ? `http://${PVE3_IP}:8080` : null },
+      ],
+      ollama: {
+        online: ollama.online || Boolean(byId['ollama-api']?.online),
+        busy: ollama.loaded.length > 0,
+        models: ollama.models,
+        loaded: ollama.loaded,
+      },
+      pve3Dashboards,
+      localDashboards,
     };
   };
   // shared cache + in-flight dedupe so a burst of dashboards triggers one probe
@@ -1386,11 +1578,15 @@ export function createApp(options = {}) {
   };
   const minecraftStatus = cachedProbe(10000, probeMinecraft);
   const nodesStatus = cachedProbe(15000, probeNodes);
+  const pve3Status = cachedProbe(15000, probePve3);
   app.get('/api/minecraft', async (_request, response) => {
     try { return response.json(await minecraftStatus()); } catch { return response.status(502).json({ message: 'Minecraft probe failed.' }); }
   });
   app.get('/api/nodes', async (_request, response) => {
     try { return response.json(await nodesStatus()); } catch { return response.status(502).json({ message: 'Node probe failed.' }); }
+  });
+  app.get('/api/pve3', async (_request, response) => {
+    try { return response.json(await pve3Status()); } catch { return response.status(502).json({ message: 'PVE3 probe failed.' }); }
   });
 
   app.get('/api/uptime', (request, response) => {

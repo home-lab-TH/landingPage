@@ -15,6 +15,7 @@ export type Page =
   | 'agents'
   | 'users'
   | 'minecraft'
+  | 'pve3'
   | 'login';
 export type ProvisionType = 'vm' | 'lxc';
 export type Guest = { id: number; name: string; type: 'lxc' | 'vm'; status: string; cpu: number; cpus: number; mem: number; maxmem: number; disk: number; maxdisk: number; uptime: number; tags?: string[] };
@@ -190,6 +191,7 @@ export const pageForHash = (): Page => {
   if (route === 'users' || route.startsWith('users/')) return 'users';
   if (route === 'login') return 'login';
   if (route === 'minecraft') return 'minecraft';
+  if (route === 'pve3' || route === 'local') return 'pve3';
   return 'overview';
 };
 export const bytes = (n: number) => {
