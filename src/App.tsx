@@ -31,19 +31,21 @@ const Agents = lazy(() => import('./pages/Agents'));
 const Users = lazy(() => import('./pages/Users'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const Minecraft = lazy(() => import('./pages/Minecraft'));
+const Pve3 = lazy(() => import('./pages/Pve3'));
 
 type NavItem = [Page, string, string];
 type NavGroup = { label: string; items: NavItem[] };
 
 // Sidebar sections. Updates / Users are filtered in by privilege at render time.
 const NAV_GROUPS: NavGroup[] = [
-  { label: 'Workspace', items: [['overview', 'Overview', 'grid'], ['services', 'Services', 'server'], ['topology', 'Topology', 'map'], ['minecraft', 'Minecraft', 'gamepad']] },
+  { label: 'Workspace', items: [['overview', 'Overview', 'grid'], ['pve3', 'PVE3 & Local', 'cube'], ['services', 'Services', 'server'], ['topology', 'Topology', 'map'], ['minecraft', 'Minecraft', 'gamepad']] },
   { label: 'Manage', items: [['sites', 'Sites', 'pulse'], ['provision', 'Create', 'plus'], ['notes', 'Notes', 'note']] },
   { label: 'Operations', items: [['agents', 'Agents', 'bot'], ['logs', 'Logs', 'list'], ['updates', 'Updates', 'refresh'], ['users', 'Users', 'users']] },
 ];
 const DOCK: NavItem[] = [['overview', 'Overview', 'grid'], ['services', 'Services', 'server'], ['agents', 'Agents', 'bot']];
 const PAGE_TITLE: Record<Page, [string, string]> = {
   overview: ['Workspace', 'Overview'],
+  pve3: ['Workspace', 'PVE3 & Local Dashboards'],
   services: ['Workspace', 'Services'],
   topology: ['Workspace', 'Topology'],
   minecraft: ['Workspace', 'Minecraft'],
@@ -428,6 +430,7 @@ export function App() {
         <Suspense fallback={<p className="muted loading">Loading…</p>}>
           {page === 'overview' && <Overview query={q} stats={stats} statsError={statsError} sites={sites} pass={overviewPass} user={user} />}
           {page === 'services' && <Services query={q} sites={sites} />}
+          {page === 'pve3' && <Pve3 query={q} />}
           {page === 'minecraft' && <Minecraft query={q} />}
           {page === 'topology' && <Topology stats={stats} pass={overviewPass} />}
           {page === 'sites' && (pass && !allowed('manage_sites') ? <InsufficientPrivilege title="Sites" privilege="manage_sites" user={user} /> : <Sites query={q} routes={routeData?.routes ?? []} sites={sites} pass={pass} user={user} onLogin={handleLogin} />)}
