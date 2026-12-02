@@ -1292,7 +1292,7 @@ export function createApp(options = {}) {
       }
     });
   });
-  const tcpProbe = (host, port, timeoutMs = 1500) => new Promise((resolve) => {
+  const defaultTcpProbe = (host, port, timeoutMs = 1500) => new Promise((resolve) => {
     const started = Date.now();
     const socket = net.createConnection({ host, port });
     let done = false;
@@ -1301,6 +1301,13 @@ export function createApp(options = {}) {
     socket.on('connect', () => finish(true));
     socket.on('error', () => finish(false));
   });
+  const tcpProbe = options.tcpProbeImpl || defaultTcpProbe;
+  const isTailscaleIpv4 = (ip) => {
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(ip || '').trim());
+    if (!m) return false;
+    const [a, b, c, d] = m.slice(1).map(Number);
+    return a === 100 && b >= 64 && b <= 127 && c <= 255 && d <= 255;
+  };
   const httpsHeadProbe = (host, port, timeoutMs = 1500) => new Promise((resolve) => {
     const started = Date.now();
     let done = false;
@@ -1350,10 +1357,19 @@ export function createApp(options = {}) {
   const HOMELAB_NODES = [
     { id: 'server', name: 'server', ip: process.env.PVE1_HOST || '10.0.0.2', role: 'Primary Cluster Host', specs: 'Proxmox VE 9.2 · i5-10400 · 16 GB RAM · NVMe + 3x500 GB HDD' },
     { id: 'pve2', name: 'pve2', ip: process.env.PVE2_HOST || '10.0.0.220', role: 'Minecraft Node (CT 200)', specs: 'Proxmox VE 9.2 · IdeaPad i7-1165G7 · 16 GB RAM · 500 GB NVMe' },
-    { id: 'pve3', name: 'pve3', ip: process.env.PVE3_HOST || '10.0.0.221', role: 'Expansion Node (pve3)', specs: process.env.PVE3_SPECS || 'Proxmox VE node' },
+    { id: 'pve3', name: 'pve3', ip: process.env.PVE3_HOST || '100.125.47.108', role: process.env.PVE3_ROLE || 'Office AI & Lab Node (CT 301–303)', specs: process.env.PVE3_SPECS || 'Proxmox VE 9.3 · Lenovo i7-14700 · 16 GB RAM · 500 GB SSD · Tailscale' },
   ];
+  const probeOneNode = async (n) => {
+    if (isTailscaleIpv4(n.ip) && hostConfigured()) {
+      try {
+        const res = await hostAgent('GET', `/probe?host=${encodeURIComponent(n.ip)}&port=8006`, undefined, 3000);
+        if (res && typeof res.online === 'boolean') return { online: res.online, ms: Number(res.ms) || 0 };
+      } catch { /* fall back to direct tcpProbe if host-agent not updated yet */ }
+    }
+    return tcpProbe(n.ip, 8006, 1500);
+  };
   const probeNodes = async () => {
-    const results = await Promise.all(HOMELAB_NODES.map((n) => tcpProbe(n.ip, 8006, 1500)));
+    const results = await Promise.all(HOMELAB_NODES.map(probeOneNode));
     return {
       updatedAt: new Date().toISOString(),
       nodes: HOMELAB_NODES.map((n, i) => ({ ...n, port: 8006, online: results[i].online, ms: results[i].ms, url: `https://${n.ip}:8006` })),
