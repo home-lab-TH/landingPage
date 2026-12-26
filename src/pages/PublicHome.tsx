@@ -342,7 +342,7 @@ export default function PublicHome({
           </a>
 
           <nav className="at-nav" aria-label="Primary">
-            <a href="#menu" onClick={scrollToSection}>Menu</a>
+            <a href="#menu" onClick={scrollToSection}>Apps</a>
             <a href="#status" onClick={scrollToSection}>Status</a>
             <a className="at-nav-login" href="#/login">[Login]</a>
           </nav>
@@ -361,7 +361,7 @@ export default function PublicHome({
 
           <h1>Play, read, or explore the lab.</h1>
           <p className="at-lede">
-            Six public apps and games running on three Proxmox servers at home. Tap any item below, or use Tab and Arrow keys to step through the menu.
+            Six public apps and games running on three Proxmox servers at home. Tap any item below to open it.<span className="at-kbd-only"> Or use Tab and the arrow keys.</span>
           </p>
 
           <div className="at-actions">
@@ -372,7 +372,7 @@ export default function PublicHome({
 
         <div className="at-sec-head" id="menu">
           <h2>01 // Select Program</h2>
-          <span className="at-sec-hint">Tab or &uarr;/&darr; &middot; Enter to open</span>
+          <span className="at-sec-hint at-kbd-only">Tab or &uarr;/&darr; &middot; Enter to open</span>
         </div>
 
         <section className="at-term-panel" aria-label="Public apps menu">

@@ -972,3 +972,6 @@ textarea:focus-visible, select:focus-visible {
   .nodes-grid, .mc-overview-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .unlock-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Keyboard hints only make sense with a keyboard and mouse; hide them on touchscreens. */
+@media (hover: none), (pointer: coarse) { .at-kbd-only { display: none; } }
