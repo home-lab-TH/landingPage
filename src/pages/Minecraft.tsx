@@ -14,7 +14,7 @@ interface MinecraftServer {
   online: boolean;
   ms: number | null;
   version: string | null;
-  players: { online: number; max: number; sample?: string[] };
+  players: { online: number; max: number; sample?: (string | { name: string; id?: string })[] };
   motd: string | null;
 }
 interface MinecraftData {
@@ -45,7 +45,7 @@ interface HomelabNode {
 }
 interface NodesData { updatedAt: string; nodes: HomelabNode[] }
 
-const PRIMARY_ADDRESS = 'mc.avrahamarazi.com';
+const PRIMARY_ADDRESS = 'mc2.avrahamarazi.com';
 const CRAFTY_PUBLIC = 'https://crafty.avrahamarazi.com';
 const CRAFTY_FUNNEL_FALLBACK = 'https://central-proxy.bluebuck-tailor.ts.net:8443';
 
@@ -75,8 +75,10 @@ function ServerCard({ s }: { s: MinecraftServer }) {
   const max = Math.max(0, s.players?.max ?? 0);
   const online = Math.max(0, s.players?.online ?? 0);
   const fill = max > 0 ? Math.min(100, (online / max) * 100) : 0;
-  const sample = s.players?.sample ?? [];
-  const isModded = /neoforge|forge|fabric|bmc|modpack/i.test(`${s.type} ${s.name}`);
+  const sample = (s.players?.sample ?? [])
+    .map((p) => (typeof p === 'string' ? p : p?.name ?? ''))
+    .filter(Boolean);
+  const isModded = /neoforge|forge|fabric|modpack/i.test(`${s.type} ${s.name}`);
   return (
     <article className={`mc-card ${s.online ? 'is-up' : 'is-down'}`}>
       <div className="mc-card-top">
@@ -143,8 +145,12 @@ export default function Minecraft({ query = '' }: { query?: string }) {
   const nodes = nodesData?.nodes ?? [];
 
   const headline = !data
-    ? error ? 'Realm status unavailable' : 'Checking the realm…'
-    : `${up}/${servers.length} Servers Online · ${players} Player${players === 1 ? '' : 's'} Active`;
+    ? error ? 'Server status unavailable' : 'Checking the Minecraft server…'
+    : servers.length === 1
+      ? up === 1
+        ? `Vanilla Paper Online · ${players} Player${players === 1 ? '' : 's'} Active`
+        : 'Vanilla Paper Offline'
+      : `${up}/${servers.length} Servers Online · ${players} Player${players === 1 ? '' : 's'} Active`;
   const heroState = !data ? 'idle' : up === servers.length && servers.length > 0 ? 'up' : up === 0 ? 'down' : 'partial';
 
   return (
@@ -159,7 +165,7 @@ export default function Minecraft({ query = '' }: { query?: string }) {
             {headline}
           </h1>
           <p className="lede mc-lede">
-            Two worlds, one realm — a Better MC modpack server and a lightweight Vanilla Paper server, managed by Crafty Controller.
+            Vanilla Paper server running on CT {host?.ct ?? 200} ({host?.node ?? 'pve2'}), managed by Crafty Controller — no mods needed.
             {data && <span className="mc-updated"> Updated {new Date(data.updatedAt).toLocaleTimeString()}.</span>}
           </p>
           {error && !data && <p className="mc-error"><Icon name="alert" className="icon-xs" />{error.message}</p>}
@@ -178,7 +184,7 @@ export default function Minecraft({ query = '' }: { query?: string }) {
           <span className="muted mc-sub">{data ? `${shown.length} of ${servers.length} shown · refreshes every 10s` : 'Loading…'}</span>
         </div>
         {!data && !error && (
-          <div className="mc-grid">{[0, 1].map((i) => <div className="mc-card mc-skeleton" key={i} />)}</div>
+          <div className="mc-grid">{[0].map((i) => <div className="mc-card mc-skeleton" key={i} />)}</div>
         )}
         {data && shown.length === 0 && <p className="muted">No servers match “{query}”.</p>}
         {shown.length > 0 && <div className="mc-grid">{shown.map((s) => <ServerCard s={s} key={s.id} />)}</div>}
@@ -240,19 +246,11 @@ export default function Minecraft({ query = '' }: { query?: string }) {
         {guideOpen && (
           <div className="mc-guide-body">
             <div className="mc-track">
-              <h3><span className="mc-block modded" aria-hidden="true" />Better MC <span className="mc-badge mod">[BMC5] v53 · NeoForge 1.21.1</span></h3>
-              <ol className="mc-steps">
-                <li><b>1</b><div><strong>Get the launcher</strong><p>Install <em>CurseForge</em> (or <em>SKlauncher</em> for non-premium accounts).</p></div></li>
-                <li><b>2</b><div><strong>Install the modpack</strong><p>Search <code>Better MC [NEOFORGE] BMC5</code>, pick version <code>v53</code>, and give it 6–8 GB RAM.</p></div></li>
-                <li><b>3</b><div><strong>Join</strong><p>Multiplayer → Add Server → paste the Better MC join address from the card above.</p></div></li>
-              </ol>
-            </div>
-            <div className="mc-track">
               <h3><span className="mc-block vanilla" aria-hidden="true" />Vanilla Paper <span className="mc-badge paper">No mods needed</span></h3>
               <ol className="mc-steps">
-                <li><b>1</b><div><strong>Launch Minecraft</strong><p>Official launcher or SKlauncher — any matching vanilla release.</p></div></li>
-                <li><b>2</b><div><strong>Match the version</strong><p>Use the version shown on the Paper server card.</p></div></li>
-                <li><b>3</b><div><strong>Join</strong><p>Multiplayer → Direct Connect → <code>{PRIMARY_ADDRESS}</code></p></div></li>
+                <li><b>1</b><div><strong>Launch Minecraft</strong><p>Open the official Java launcher or SKlauncher — no modpacks or extra loaders required.</p></div></li>
+                <li><b>2</b><div><strong>Match the version</strong><p>Select the Minecraft version shown on the Vanilla Paper server card above.</p></div></li>
+                <li><b>3</b><div><strong>Join</strong><p>Multiplayer → Add Server (or Direct Connect) → <code>{PRIMARY_ADDRESS}</code></p></div></li>
               </ol>
             </div>
           </div>

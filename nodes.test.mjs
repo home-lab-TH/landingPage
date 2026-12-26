@@ -117,3 +117,34 @@ test('/api/pve3 returns pve3 dashboards, local dashboards, guests and ollama mod
     assert.ok(res.body.localDashboards.some((d) => d.id === 'ttyd-shell' && d.online === true));
   });
 });
+
+test('/api/minecraft exposes only Vanilla Paper on 25566 (bmc5 retired)', async () => {
+  const pingCalls = [];
+  await withServer({
+    httpsHeadProbeImpl: async () => ({ online: true, ms: 9 }),
+    slpPingImpl: async (host, port) => {
+      pingCalls.push({ host, port });
+      return {
+        online: true,
+        ms: 14,
+        version: 'Paper 1.21.4',
+        players: { online: 2, max: 20, sample: [{ name: 'Avraham', id: 'u1' }] },
+        motd: 'Vanilla Paper Server',
+      };
+    },
+  }, async (base) => {
+    const res = await getJson(`${base}/api/minecraft`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.servers.length, 1);
+    assert.equal(res.body.servers.some((s) => s.id === 'bmc5'), false);
+    const [vanilla] = res.body.servers;
+    assert.equal(vanilla.id, 'vanilla');
+    assert.equal(vanilla.port, 25566);
+    assert.equal(vanilla.joinAddress, 'mc2.avrahamarazi.com');
+    assert.equal(vanilla.type, 'Paper');
+    assert.equal(vanilla.online, true);
+    assert.equal(vanilla.players.online, 2);
+    assert.equal(pingCalls.length, 1);
+    assert.equal(pingCalls[0].port, 25566);
+  });
+});

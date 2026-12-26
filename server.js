@@ -1247,7 +1247,7 @@ export function createApp(options = {}) {
     if (Array.isArray(d.extra)) s += d.extra.map(motdText).join('');
     return s;
   };
-  const slpPing = (host, port, timeoutMs = 1800) => new Promise((resolve) => {
+  const defaultSlpPing = (host, port, timeoutMs = 1800) => new Promise((resolve) => {
     const started = Date.now();
     let done = false;
     let chunks = Buffer.alloc(0);
@@ -1308,7 +1308,8 @@ export function createApp(options = {}) {
     const [a, b, c, d] = m.slice(1).map(Number);
     return a === 100 && b >= 64 && b <= 127 && c <= 255 && d <= 255;
   };
-  const httpsHeadProbe = (host, port, timeoutMs = 1500) => new Promise((resolve) => {
+  const slpPing = options.slpPingImpl || defaultSlpPing;
+  const defaultHttpsHeadProbe = (host, port, timeoutMs = 1500) => new Promise((resolve) => {
     const started = Date.now();
     let done = false;
     const finish = (online) => { if (done) return; done = true; clearTimeout(timer); resolve({ online, ms: Date.now() - started }); };
@@ -1321,12 +1322,12 @@ export function createApp(options = {}) {
       req.end();
     } catch { finish(false); }
   });
+  const httpsHeadProbe = options.httpsHeadProbeImpl || defaultHttpsHeadProbe;
   const MC_HOST = process.env.MC_HOST || '10.0.0.160';
   const CRAFTY_HOST = process.env.CRAFTY_HOST || MC_HOST;
   const CRAFTY_PORT = Number(process.env.CRAFTY_PORT) || 8443;
   const MC_SERVERS = [
-    { id: 'bmc5', name: 'Better MC [BMC5] v53', host: MC_HOST, port: Number(process.env.MC_BMC5_PORT) || 25565, joinAddress: process.env.MC_BMC5_JOIN || 'mc.avrahamarazi.com', type: 'NeoForge 1.21.1', ram: '9 GB', autoStart: true },
-    { id: 'vanilla', name: 'Vanilla 1 (Paper)', host: MC_HOST, port: Number(process.env.MC_VANILLA_PORT) || 25566, joinAddress: process.env.MC_VANILLA_JOIN || `${MC_HOST}:25566`, type: 'Paper', ram: '3 GB', autoStart: true },
+    { id: 'vanilla', name: 'Vanilla Paper', host: MC_HOST, port: Number(process.env.MC_VANILLA_PORT) || 25566, joinAddress: process.env.MC_VANILLA_JOIN || 'mc2.avrahamarazi.com', type: 'Paper', ram: '3 GB', autoStart: true },
   ];
   const probeMinecraft = async () => {
     const [crafty, ...pings] = await Promise.all([

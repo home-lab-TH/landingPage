@@ -88,7 +88,7 @@ export default function Topology({ stats, pass }: { stats: Stats | null; pass: s
               const on = n.guest ? n.guest.status === 'running' : true;
               return (
                 <button key={n.id} type="button" className={`filter-pill ${picked === n.id ? 'active on' : ''}`} aria-pressed={picked === n.id} onClick={() => setPicked(n.id)} title={`${n.label}: ${on ? 'running' : 'stopped'}`}>
-                  <span className={`led-dot ${on ? 'on' : 'off'}`} aria-hidden="true" style={{ color: on ? 'var(--ok, #3fb950)' : 'var(--bad, #f85149)' }}>●</span> {n.label}
+                  <span className={`led-dot ${on ? 'on' : 'off'}`} aria-hidden="true" style={{ color: on ? 'var(--ok, #68c987)' : 'var(--crit, #e06c65)' }}>●</span> {n.label}
                 </button>
               );
             })}
