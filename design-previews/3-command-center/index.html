@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HOMELAB // Command Center — Avraham Arazi</title>
+  <!-- Sample live stats for static preview — real values come from /api/stats, /api/nodes, /api/minecraft -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090c10;
+      --surface: #0f141b;
+      --line: rgba(148, 175, 200, 0.14);
+      --line-strong: rgba(56, 189, 248, 0.42);
+      --ink: #e8eef5;
+      --muted: #7f91a5;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.1);
+      --ok: #34d399;
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 24px;
+      --s-6: 32px;
+      --s-7: 48px;
+      --sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a, button { color: inherit; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .skip {
+      position: absolute;
+      left: -9999px;
+      padding: var(--s-2) var(--s-4);
+      background: var(--accent);
+      color: var(--bg);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .skip:focus { left: var(--s-4); top: var(--s-2); z-index: 20; }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 var(--s-4);
+    }
+
+    /* Top Bar */
+    .topbar { border-bottom: 1px solid var(--line); }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 60px;
+      gap: var(--s-3);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: var(--s-4);
+    }
+    .nav a {
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      transition: color 140ms ease;
+    }
+    .nav a:hover { color: var(--ink); }
+    .nav .nav-cta { color: var(--accent); }
+
+    /* Intro */
+    .intro {
+      padding: var(--s-5) 0 var(--s-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-3);
+    }
+    .intro-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(28px, 6vw, 40px);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+    }
+    .lede {
+      margin: 0;
+      color: var(--muted);
+      max-width: 60ch;
+      font-size: 15px;
+    }
+    .intro-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-3);
+      margin-top: var(--s-1);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s-2);
+      min-height: 42px;
+      padding: 0 var(--s-4);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 140ms ease, background-color 140ms ease, transform 90ms ease;
+    }
+    .btn:hover { border-color: var(--line-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* ONE Panel Style */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: var(--s-4);
+    }
+    .panel-k {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 var(--s-3);
+    }
+
+    /* Command Center 3-Column Deck */
+    .cockpit {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+      margin-bottom: var(--s-5);
+    }
+
+    /* Center Core */
+    .core-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--s-3);
+      order: -1;
+    }
+    .core-wrap {
+      position: relative;
+      width: 224px;
+      height: 224px;
+      margin: var(--s-2) auto;
+    }
+    #core-canvas {
+      display: block;
+      width: 224px;
+      height: 224px;
+    }
+    .core-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .core-name {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      color: var(--ink);
+    }
+    .core-state {
+      margin-top: var(--s-1);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .core-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      padding-top: var(--s-3);
+      border-top: 1px solid var(--line);
+    }
+    .state-tabs {
+      display: inline-flex;
+      gap: var(--s-1);
+    }
+    .tab-btn {
+      min-height: 36px;
+      padding: 0 var(--s-3);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+    .tab-btn[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tab-btn:active { transform: scale(0.97); }
+    .core-note {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Left Vitals Column */
+    .vitals-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-3);
+    }
+    .vital {
+      display: grid;
+      grid-template-columns: 1fr 84px;
+      align-items: center;
+      gap: var(--s-3);
+      padding-bottom: var(--s-3);
+      border-bottom: 1px solid var(--line);
+    }
+    .vital:last-child { padding-bottom: 0; border-bottom: 0; }
+    .vital-k {
+      display: block;
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .vital-v {
+      display: block;
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .vital-s {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .spark { width: 84px; height: 28px; display: block; }
+
+    /* Weekly Usage Meter */
+    .week-meter {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      align-items: end;
+      gap: 4px;
+      height: 32px;
+      width: 84px;
+    }
+    .week-meter span {
+      display: block;
+      background: rgba(56, 189, 248, 0.35);
+      border-radius: 1px;
+    }
+    .week-meter span.now { background: var(--accent); }
+
+    /* Right Activity Log */
+    .log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-3);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .log-list li {
+      padding-bottom: var(--s-3);
+      border-bottom: 1px solid var(--line);
+    }
+    .log-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+    .log-time {
+      display: block;
+      color: var(--accent);
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+    .log-msg {
+      display: block;
+      color: var(--ink);
+    }
+    .log-node {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    /* Section Head */
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--s-2);
+      margin: var(--s-5) 0 var(--s-4);
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .sec-sub {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Apps Grid */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+    }
+    .app-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--s-3);
+      transition: border-color 140ms ease;
+    }
+    .app-card:hover { border-color: var(--line-strong); }
+    .app-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+    }
+    .app-icon { color: var(--accent); }
+    .app-route {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .app-card h3 {
+      margin: 0 0 var(--s-1);
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .app-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .app-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+      padding-top: var(--s-3);
+      border-top: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .app-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      color: var(--muted);
+    }
+    .app-go {
+      text-decoration: none;
+      background: none;
+      border: 0;
+      padding: var(--s-2) 0;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .app-go:hover { text-decoration: underline; }
+
+    /* Nodes Strip */
+    .nodes-strip {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+    }
+    .node-row {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-1);
+    }
+    .node-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+    .node-spec {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: var(--s-6);
+      padding: var(--s-5) 0 var(--s-6);
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-4);
+    }
+    .foot-links a {
+      text-decoration: none;
+      color: var(--muted);
+      padding: var(--s-2) 0;
+    }
+    .foot-links a:hover { color: var(--accent); }
+
+    @media (min-width: 960px) {
+      .wrap { padding: 0 var(--s-5); }
+      .cockpit {
+        grid-template-columns: 1fr 1.05fr 1fr;
+        align-items: stretch;
+      }
+      .core-panel { order: 0; }
+      .apps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .nodes-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (min-width: 640px) and (max-width: 959px) {
+      .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .btn, .app-card, .nav a, .tab-btn { transition: none; }
+      .btn:active, .tab-btn:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.6" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"/>
+          <circle cx="12" cy="12" r="3"/>
+          <line x1="12" y1="2" x2="12" y2="6"/>
+          <line x1="12" y1="18" x2="12" y2="22"/>
+        </svg>
+        <span>AVRAHAM ARAZI // LAB</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#apps">Apps</a>
+        <a href="#nodes">Nodes</a>
+        <a class="nav-cta" href="/#/login">Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section id="top" class="intro">
+      <span class="intro-meta"><span class="dot" aria-hidden="true"></span>3/3 NODES ONLINE &middot; 15 CONTAINERS &middot; DEC 26</span>
+      <h1>Avraham's Homelab</h1>
+      <p class="lede">Self-hosted games, tools, and three Proxmox servers operated by Avraham Arazi with Jacob Tarab and Ariel Ahunov. Launch any public app below or sign in to the owner console.</p>
+      <div class="intro-actions">
+        <a class="btn primary" href="/game/">Launch Arcade 2077</a>
+        <a class="btn" href="/#/login">Owner Console</a>
+      </div>
+    </section>
+
+    <section class="cockpit" aria-label="System command center">
+      <!-- Left: Vitals with Sparklines -->
+      <div class="panel">
+        <h2 class="panel-k"><span>System Vitals</span><span>Sample</span></h2>
+        <div class="vitals-list">
+          <div class="vital">
+            <div>
+              <span class="vital-k">CPU Load</span>
+              <span class="vital-v">18%</span>
+              <span class="vital-s">12 threads &middot; server</span>
+            </div>
+            <svg class="spark" viewBox="0 0 84 28" fill="none" aria-hidden="true">
+              <polyline points="2,22 14,19 26,21 38,14 50,17 62,12 74,15 82,13" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="vital">
+            <div>
+              <span class="vital-k">Memory</span>
+              <span class="vital-v">9.4 GB</span>
+              <span class="vital-s">59% of 16 GB RAM</span>
+            </div>
+            <svg class="spark" viewBox="0 0 84 28" fill="none" aria-hidden="true">
+              <polyline points="2,16 14,15 26,15 38,13 50,14 62,12 74,12 82,11" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="vital">
+            <div>
+              <span class="vital-k">Nightly Backups</span>
+              <span class="vital-v">OK</span>
+              <span class="vital-s">Today, 04:15 &middot; Dec 26</span>
+            </div>
+            <svg class="spark" viewBox="0 0 84 28" fill="none" aria-hidden="true">
+              <g fill="#34d399">
+                <rect x="4" y="8" width="7" height="16" rx="1"/>
+                <rect x="15" y="8" width="7" height="16" rx="1"/>
+                <rect x="26" y="8" width="7" height="16" rx="1"/>
+                <rect x="37" y="8" width="7" height="16" rx="1"/>
+                <rect x="48" y="8" width="7" height="16" rx="1"/>
+                <rect x="59" y="8" width="7" height="16" rx="1"/>
+                <rect x="70" y="8" width="7" height="16" rx="1"/>
+              </g>
+            </svg>
+          </div>
+          <div class="vital">
+            <div>
+              <span class="vital-k">Weekly Usage</span>
+              <span class="vital-v">42d up</span>
+              <span class="vital-s">Mon&ndash;Sun cluster load</span>
+            </div>
+            <div class="week-meter" aria-hidden="true">
+              <span style="height: 45%"></span>
+              <span style="height: 62%"></span>
+              <span style="height: 50%"></span>
+              <span style="height: 78%"></span>
+              <span style="height: 68%"></span>
+              <span style="height: 85%"></span>
+              <span class="now" style="height: 58%"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Animated Core -->
+      <div class="panel core-panel">
+        <h2 class="panel-k"><span>Core Telemetry</span><span>15 CT Active</span></h2>
+        <div class="core-wrap">
+          <canvas id="core-canvas" width="224" height="224" aria-hidden="true"></canvas>
+          <div class="core-center">
+            <span class="core-name">HOMELAB</span>
+            <span class="core-state" id="core-state">Idle</span>
+          </div>
+        </div>
+        <div class="core-controls">
+          <div class="state-tabs" role="group" aria-label="Core mode">
+            <button type="button" class="tab-btn" data-mode="idle" aria-pressed="true">Idle</button>
+            <button type="button" class="tab-btn" data-mode="working" aria-pressed="false">Working</button>
+          </div>
+          <span class="core-note">3 nodes nominal</span>
+        </div>
+      </div>
+
+      <!-- Right: Mono Activity Log -->
+      <div class="panel">
+        <h2 class="panel-k"><span>Recent Activity</span><span>Log</span></h2>
+        <ul class="log-list">
+          <li>
+            <span class="log-time">2 hours ago</span>
+            <span class="log-msg">Health probe verified 6 public routes</span>
+            <span class="log-node">server &middot; central-proxy</span>
+          </li>
+          <li>
+            <span class="log-time">4 hours ago</span>
+            <span class="log-msg">WILDCARD match saved to leaderboard</span>
+            <span class="log-node">server &middot; arcade + colyseus</span>
+          </li>
+          <li>
+            <span class="log-time">14 hours ago &middot; Dec 26</span>
+            <span class="log-msg">Nightly backups finished (04:15)</span>
+            <span class="log-node">server + pve2 minecraft</span>
+          </li>
+          <li>
+            <span class="log-time">Dec 25</span>
+            <span class="log-msg">Ollama inference returned to idle</span>
+            <span class="log-node">pve3 &middot; ai container</span>
+          </li>
+          <li>
+            <span class="log-time">Dec 25</span>
+            <span class="log-msg">Better MC [BMC5] world snapshot ok</span>
+            <span class="log-node">pve2 &middot; crafty controller</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="sec-head" id="apps">
+      <h2>Public Modules</h2>
+      <span class="sec-sub">6 live endpoints &middot; open directly</span>
+    </div>
+
+    <section class="apps-grid" aria-label="Public apps">
+      <article class="panel app-card">
+        <div>
+          <div class="app-top">
+            <svg class="app-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="0.9" fill="currentColor"/><circle cx="17.5" cy="13" r="0.9" fill="currentColor"/></svg>
+            <span class="app-route">/game/</span>
+          </div>
+          <h3>Arcade 2077</h3>
+          <p>8 browser games including Homelab Defender &amp; WILDCARD multiplayer.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-stat"><span class="dot" aria-hidden="true"></span>12 ms</span>
+          <a class="app-go" href="/game/">Launch &rarr;</a>
+        </div>
+      </article>
+
+      <article class="panel app-card">
+        <div>
+          <div class="app-top">
+            <svg class="app-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>
+            <span class="app-route">/portfolio/</span>
+          </div>
+          <h3>Portfolio</h3>
+          <p>Avraham's personal site in EN / HE with live server telemetry.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-stat"><span class="dot" aria-hidden="true"></span>9 ms</span>
+          <a class="app-go" href="/portfolio/">Open &rarr;</a>
+        </div>
+      </article>
+
+      <article class="panel app-card">
+        <div>
+          <div class="app-top">
+            <svg class="app-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+            <span class="app-route">/news/</span>
+          </div>
+          <h3>News Reader</h3>
+          <p>Local RSS news feed reader backed by MongoDB.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-stat"><span class="dot" aria-hidden="true"></span>18 ms</span>
+          <a class="app-go" href="/news/">Read &rarr;</a>
+        </div>
+      </article>
+
+      <article class="panel app-card">
+        <div>
+          <div class="app-top">
+            <svg class="app-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 8.5 21 15.5 12 21 3 15.5 3 8.5"/><path d="M12 12 21 8.5"/><path d="M12 12v9"/><path d="M12 12 3 8.5"/></svg>
+            <span class="app-route">/codezi/</span>
+          </div>
+          <h3>CodeZi</h3>
+          <p>Real-time poker, group games, and live scoreboards.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-stat"><span class="dot" aria-hidden="true"></span>15 ms</span>
+          <a class="app-go" href="/codezi/">Open &rarr;</a>
+        </div>
+      </article>
+
+      <article class="panel app-card">
+        <div>
+          <div class="app-top">
+            <svg class="app-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/></svg>
+            <span class="app-route">mc.avrahamarazi.com</span>
+          </div>
+          <h3>Minecraft Realm</h3>
+          <p>Better MC [BMC5] v53 &amp; Vanilla Paper on pve2 &middot; 3/20 online.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-stat"><span class="dot" aria-hidden="true"></span>14 ms</span>
+          <button type="button" class="app-go" id="copy-mc">Copy Address</button>
+        </div>
+      </article>
+
+      <article class="panel app-card">
+        <div>
+          <div class="app-top">
+            <svg class="app-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 9l9 6 9-6-9-6Z"/><path d="m3 15 9 6 9-6"/></svg>
+            <span class="app-route">/holo/</span>
+          </div>
+          <h3>FOLD // HOLO</h3>
+          <p>Head-tracked corner hologram built for foldable phones.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-stat"><span class="dot" aria-hidden="true"></span>24 ms</span>
+          <a class="app-go" href="/holo/">Launch &rarr;</a>
+        </div>
+      </article>
+    </section>
+
+    <div class="sec-head" id="nodes">
+      <h2>Cluster Nodes</h2>
+      <span class="sec-sub">3 / 3 online &middot; 15 containers</span>
+    </div>
+
+    <section class="nodes-strip" aria-label="Proxmox cluster">
+      <article class="panel node-row">
+        <div class="node-top"><strong>server</strong><span class="app-stat"><span class="dot" aria-hidden="true"></span>11 ms</span></div>
+        <p class="node-spec">Primary host &middot; PVE 9.2 &middot; i5-10400 &middot; 16 GB RAM &middot; NVMe + 3 HDD</p>
+      </article>
+      <article class="panel node-row">
+        <div class="node-top"><strong>pve2</strong><span class="app-stat"><span class="dot" aria-hidden="true"></span>14 ms</span></div>
+        <p class="node-spec">Minecraft node &middot; PVE 9.2 &middot; i7-1165G7 &middot; 16 GB RAM &middot; 500 GB NVMe</p>
+      </article>
+      <article class="panel node-row">
+        <div class="node-top"><strong>pve3</strong><span class="app-stat"><span class="dot" aria-hidden="true"></span>29 ms</span></div>
+        <p class="node-spec">Office AI &amp; lab &middot; PVE 9.3 &middot; i7-14700 &middot; 16 GB RAM &middot; 500 GB SSD</p>
+      </article>
+    </section>
+
+    <footer>
+      <span>Avraham Arazi &middot; with Jacob Tarab &amp; Ariel Ahunov</span>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="/#/login">Owner Login</a>
+        <a href="/#/services">Services</a>
+        <a href="/#/topology">Topology</a>
+        <a href="../index.html">All Previews</a>
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    const cv = document.getElementById('core-canvas'), ctx = cv.getContext('2d');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let speed = 0.008, angle = 0;
+    const pts = Array.from({ length: 14 }, (_, i) => ({ a: (i / 14) * 6.283, r: i % 2 ? 78 : 96, s: i % 2 ? -1 : 1 }));
+    function draw() {
+      ctx.clearRect(0, 0, 224, 224);
+      [62, 78, 96].forEach((r, i) => { ctx.beginPath(); ctx.arc(112, 112, r, 0, 6.283); ctx.strokeStyle = i === 1 ? 'rgba(56,189,248,0.44)' : 'rgba(148,175,200,0.2)'; ctx.lineWidth = i === 1 ? 1.5 : 1; ctx.stroke(); });
+      for (let t = 0; t < 12; t++) { const a = (t / 12) * 6.283; ctx.beginPath(); ctx.moveTo(112 + Math.cos(a) * 102, 112 + Math.sin(a) * 102); ctx.lineTo(112 + Math.cos(a) * 108, 112 + Math.sin(a) * 108); ctx.strokeStyle = 'rgba(148,175,200,0.32)'; ctx.lineWidth = 1; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(112, 112, 78, angle, angle + 1.45); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
+      pts.forEach((p) => { const a = p.a + angle * p.s; ctx.fillStyle = p.s > 0 ? '#38bdf8' : 'rgba(148,175,200,0.65)'; ctx.beginPath(); ctx.arc(112 + Math.cos(a) * p.r, 112 + Math.sin(a) * p.r, 2.1, 0, 6.283); ctx.fill(); });
+      if (!reduced) { angle += speed; requestAnimationFrame(draw); }
+    }
+    draw();
+    const stateEl = document.getElementById('core-state'), tabs = document.querySelectorAll('.tab-btn');
+    tabs.forEach((b) => b.addEventListener('click', () => {
+      tabs.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const work = b.dataset.mode === 'working'; speed = work ? 0.026 : 0.008; stateEl.textContent = work ? 'Working' : 'Idle';
+      if (reduced) { angle += 0.6; draw(); }
+    }));
+    const mc = document.getElementById('copy-mc');
+    mc.addEventListener('click', () => { navigator.clipboard?.writeText('mc.avrahamarazi.com').catch(() => {}); mc.textContent = 'Copied'; setTimeout(() => { mc.textContent = 'Copy Address'; }, 1600); });
+  </script>
+</body>
+</html>

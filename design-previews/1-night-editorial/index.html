@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avraham Arazi — Homelab</title>
+  <!-- Sample live stats for static preview — real values come from /api/stats, /api/nodes, /api/minecraft -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0b0c;
+      --surface: #121214;
+      --ink: #efeae0;
+      --muted: #8f8a80;
+      --line: rgba(239, 234, 224, 0.11);
+      --gold: #c9a461;
+      --gold-dim: rgba(201, 164, 97, 0.36);
+      --gold-soft: rgba(201, 164, 97, 0.08);
+      --ok: #68a378;
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 24px;
+      --s-6: 32px;
+      --s-7: 48px;
+      --s-8: 64px;
+      --serif: 'Cormorant Garamond', Georgia, serif;
+      --sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a, button {
+      color: inherit;
+      font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--gold);
+      outline-offset: 3px;
+    }
+    .skip {
+      position: absolute;
+      left: -9999px;
+      top: var(--s-2);
+      padding: var(--s-2) var(--s-4);
+      background: var(--gold);
+      color: var(--bg);
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .skip:focus { left: var(--s-4); z-index: 20; }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 var(--s-4);
+    }
+
+    /* Navigation */
+    .topbar {
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-4);
+      min-height: 64px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-3);
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: var(--s-4);
+    }
+    .nav a {
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: var(--s-2) 0;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      transition: color 160ms ease;
+    }
+    .nav a:hover { color: var(--ink); }
+    .nav a:active { color: var(--gold); }
+    .nav .nav-login { color: var(--gold); }
+
+    /* Hero */
+    .hero {
+      padding: var(--s-6) 0 var(--s-5);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-5);
+      align-items: center;
+    }
+    .eyebrow {
+      margin: 0 0 var(--s-4);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+    }
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    h1 {
+      margin: 0 0 var(--s-4);
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(44px, 11vw, 76px);
+      line-height: 1.02;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    h1 em {
+      font-style: italic;
+      color: var(--gold);
+    }
+    .lede {
+      margin: 0 0 var(--s-5);
+      color: var(--muted);
+      max-width: 48ch;
+      font-size: 15px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-3);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s-2);
+      min-height: 44px;
+      padding: 0 var(--s-5);
+      border: 1px solid var(--gold-dim);
+      border-radius: 2px;
+      background: transparent;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 100ms ease;
+    }
+    .btn:hover {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+    }
+    .btn:active { transform: translateY(1px); background: rgba(201, 164, 97, 0.15); }
+    .btn.primary {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+    .btn.quiet {
+      border-color: var(--line);
+      color: var(--muted);
+    }
+    .btn.quiet:hover {
+      color: var(--ink);
+      border-color: rgba(239, 234, 224, 0.32);
+      background: rgba(239, 234, 224, 0.04);
+    }
+
+    /* Gold Line-Art Motif + Reflection */
+    .motif-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: var(--s-3) 0;
+    }
+    .motif-frame {
+      width: 100%;
+      max-width: 340px;
+      position: relative;
+    }
+    .motif-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .motif-horizon {
+      height: 1px;
+      width: 100%;
+      background: var(--gold-dim);
+      margin-top: var(--s-1);
+    }
+    .motif-reflect {
+      display: block;
+      width: 100%;
+      height: 64px;
+      overflow: hidden;
+      opacity: 0.34;
+      transform: scaleY(-1);
+      -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92), transparent);
+      mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92), transparent);
+      pointer-events: none;
+    }
+
+    /* Section Header */
+    section { padding: var(--s-6) 0; }
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--s-2) var(--s-4);
+      padding-bottom: var(--s-4);
+      margin-bottom: var(--s-5);
+      border-bottom: 1px solid var(--line);
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(28px, 6vw, 38px);
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+    }
+    .sec-note {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Live Status Strip */
+    .status-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s-4);
+      padding: var(--s-5) 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .metric-label {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: var(--s-1);
+    }
+    .metric-val {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      font-family: var(--serif);
+      font-size: 28px;
+      line-height: 1.1;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .metric-sub {
+      display: block;
+      margin-top: var(--s-1);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Apps Catalogue — ONE card style across page */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+    }
+    .plate {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--s-4);
+      padding: var(--s-5);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      transition: border-color 160ms ease;
+    }
+    .plate:hover { border-color: var(--gold-dim); }
+    .plate-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+    }
+    .plate-idx {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .plate-icon {
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .plate h3 {
+      margin: 0 0 var(--s-2);
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: 26px;
+      line-height: 1.15;
+    }
+    .plate p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .plate-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      padding-top: var(--s-3);
+      border-top: 1px solid var(--line);
+    }
+    .route {
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .plate-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-1);
+      min-height: 44px;
+      padding: 0 var(--s-2);
+      margin: -10px -8px;
+      text-decoration: none;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+      white-space: nowrap;
+      transition: opacity 140ms ease, transform 100ms ease;
+    }
+    .plate-link:hover { opacity: 0.8; }
+    .plate-link:active { transform: translateX(2px); }
+
+    /* Nodes & People */
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+    }
+    .node-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+    }
+    .node-name {
+      font-family: var(--serif);
+      font-size: 24px;
+      font-weight: 500;
+    }
+    .node-ping {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .node-role {
+      margin: 0;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .node-spec {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Footer */
+    footer {
+      margin-top: var(--s-6);
+      padding: var(--s-6) 0 var(--s-7);
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-4);
+    }
+    .foot-title {
+      margin: 0 0 var(--s-1);
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 400;
+    }
+    .foot-sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-2) var(--s-5);
+    }
+    .foot-links a {
+      text-decoration: none;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: var(--s-2) 0;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .foot-links a:hover { color: var(--gold); }
+
+    @media (min-width: 760px) {
+      .wrap { padding: 0 var(--s-6); }
+      .hero {
+        padding: var(--s-8) 0 var(--s-7);
+        grid-template-columns: 1.25fr 0.75fr;
+        gap: var(--s-7);
+      }
+      .motif-stage { align-items: flex-end; }
+      .status-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nodes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      footer {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+    @media (min-width: 1040px) {
+      .apps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn, .plate, .plate-link, .nav a { transition: none; }
+      .btn:active, .plate-link:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c9a461" stroke-width="1.25" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18"/>
+          <line x1="7" y1="8.5" x2="17" y2="8.5"/>
+          <line x1="7" y1="12" x2="17" y2="12"/>
+          <line x1="7" y1="15.5" x2="13" y2="15.5"/>
+        </svg>
+        <span>Avraham Arazi</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#apps">Apps</a>
+        <a href="#cluster">Cluster</a>
+        <a class="nav-login" href="/#/login">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section id="top" class="hero">
+      <div>
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Self-Hosted Homelab &middot; 3 Nodes Online</p>
+        <h1>The Quiet <em>Homelab.</em></h1>
+        <p class="lede">Games, web apps, and three Proxmox servers hosted at home by Avraham Arazi with friends Jacob Tarab and Ariel Ahunov. Pick anything below to open right away.</p>
+        <div class="actions">
+          <a class="btn primary" href="/game/">Open Arcade 2077</a>
+          <a class="btn quiet" href="/#/login">Owner Dashboard</a>
+        </div>
+      </div>
+
+      <!-- Bespoke gold architectural rack line-art motif with reflection -->
+      <div class="motif-stage" aria-hidden="true">
+        <div class="motif-frame">
+          <svg class="motif-svg" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g stroke="#c9a461" stroke-width="1">
+              <polygon points="160,18 258,66 258,202 160,214 62,202 62,66" stroke-opacity="0.72"/>
+              <line x1="160" y1="18" x2="160" y2="214" stroke-opacity="0.6"/>
+              <polyline points="62,102 160,118 258,102" stroke-opacity="0.45"/>
+              <polyline points="62,138 160,154 258,138" stroke-opacity="0.45"/>
+              <polyline points="62,174 160,190 258,174" stroke-opacity="0.45"/>
+              <polygon points="160,42 222,72 160,100 98,72" stroke-opacity="0.9"/>
+              <line x1="88" y1="122" x2="134" y2="130" stroke-opacity="0.8"/>
+              <line x1="88" y1="158" x2="134" y2="166" stroke-opacity="0.8"/>
+              <line x1="186" y1="130" x2="232" y2="122" stroke-opacity="0.55"/>
+              <line x1="186" y1="166" x2="232" y2="158" stroke-opacity="0.55"/>
+              <circle cx="160" cy="72" r="3" fill="#c9a461"/>
+              <circle cx="78" cy="120" r="1.5" fill="#c9a461"/>
+              <circle cx="78" cy="156" r="1.5" fill="#c9a461"/>
+              <circle cx="78" cy="190" r="1.5" fill="#c9a461"/>
+            </g>
+          </svg>
+          <div class="motif-horizon"></div>
+          <div class="motif-reflect">
+            <svg class="motif-svg" viewBox="0 0 320 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <g stroke="#c9a461" stroke-width="1">
+                <polygon points="160,18 258,66 258,202 160,214 62,202 62,66" stroke-opacity="0.72"/>
+                <line x1="160" y1="18" x2="160" y2="214" stroke-opacity="0.6"/>
+                <polyline points="62,174 160,190 258,174" stroke-opacity="0.45"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sample live stats strip -->
+    <div class="status-strip" aria-label="Live cluster status">
+      <div>
+        <span class="metric-label">Proxmox Nodes</span>
+        <span class="metric-val"><span class="dot" aria-hidden="true"></span>3 / 3</span>
+        <span class="metric-sub">server &middot; pve2 &middot; pve3</span>
+      </div>
+      <div>
+        <span class="metric-label">Containers</span>
+        <span class="metric-val">15 up</span>
+        <span class="metric-sub">CPU 18% &middot; RAM 9.4 GB</span>
+      </div>
+      <div>
+        <span class="metric-label">Nightly Backups</span>
+        <span class="metric-val">Verified</span>
+        <span class="metric-sub">Today, 04:15 &middot; Dec 26</span>
+      </div>
+      <div>
+        <span class="metric-label">Cluster Uptime</span>
+        <span class="metric-val">42 days</span>
+        <span class="metric-sub">Checked 2 hours ago</span>
+      </div>
+    </div>
+
+    <section id="apps" aria-labelledby="apps-title">
+      <div class="sec-head">
+        <h2 id="apps-title">Open Right Now</h2>
+        <span class="sec-note">6 Public Apps &amp; Worlds</span>
+      </div>
+
+      <div class="apps-grid">
+        <article class="plate">
+          <div>
+            <div class="plate-top">
+              <span class="plate-idx">01</span>
+              <svg class="plate-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="0.8" fill="currentColor"/><circle cx="17.5" cy="13" r="0.8" fill="currentColor"/></svg>
+            </div>
+            <h3>Arcade 2077</h3>
+            <p>Eight cyberpunk browser games including Homelab Defender and WILDCARD multiplayer with leaderboards.</p>
+          </div>
+          <div class="plate-foot">
+            <span class="route">/game/ &middot; 8 games</span>
+            <a class="plate-link" href="/game/">Play &rarr;</a>
+          </div>
+        </article>
+
+        <article class="plate">
+          <div>
+            <div class="plate-top">
+              <span class="plate-idx">02</span>
+              <svg class="plate-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14"/><path d="M4 17h16"/><path d="M8 8h8"/><path d="M8 12h5"/></svg>
+            </div>
+            <h3>Portfolio</h3>
+            <p>Avraham Arazi's personal site in English and Hebrew, wired to live homelab telemetry.</p>
+          </div>
+          <div class="plate-foot">
+            <span class="route">/portfolio/ &middot; EN / HE</span>
+            <a class="plate-link" href="/portfolio/">Open &rarr;</a>
+          </div>
+        </article>
+
+        <article class="plate">
+          <div>
+            <div class="plate-top">
+              <span class="plate-idx">03</span>
+              <svg class="plate-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="M8 9h8"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+            </div>
+            <h3>News Reader</h3>
+            <p>Fast local RSS feed reader archiving daily stories in MongoDB without tracking or clutter.</p>
+          </div>
+          <div class="plate-foot">
+            <span class="route">/news/ &middot; RSS</span>
+            <a class="plate-link" href="/news/">Read &rarr;</a>
+          </div>
+        </article>
+
+        <article class="plate">
+          <div>
+            <div class="plate-top">
+              <span class="plate-idx">04</span>
+              <svg class="plate-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 8.5 21 15.5 12 21 3 15.5 3 8.5"/><path d="M12 12 21 8.5"/><path d="M12 12v9"/><path d="M12 12 3 8.5"/></svg>
+            </div>
+            <h3>CodeZi</h3>
+            <p>Real-time multiplayer poker, group games, and shared scoreboards built on Socket.io.</p>
+          </div>
+          <div class="plate-foot">
+            <span class="route">/codezi/ &middot; Realtime</span>
+            <a class="plate-link" href="/codezi/">Open &rarr;</a>
+          </div>
+        </article>
+
+        <article class="plate">
+          <div>
+            <div class="plate-top">
+              <span class="plate-idx">05</span>
+              <svg class="plate-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/></svg>
+            </div>
+            <h3>Minecraft Realm</h3>
+            <p>Better MC [BMC5] v53 and Vanilla Paper worlds on pve2, backed up nightly at 04:15. 3/20 online.</p>
+          </div>
+          <div class="plate-foot">
+            <span class="route">mc.avrahamarazi.com</span>
+            <button type="button" class="plate-link" data-copy="mc.avrahamarazi.com">Copy Address</button>
+          </div>
+        </article>
+
+        <article class="plate">
+          <div>
+            <div class="plate-top">
+              <span class="plate-idx">06</span>
+              <svg class="plate-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 9l9 6 9-6-9-6Z"/><path d="m3 15 9 6 9-6"/></svg>
+            </div>
+            <h3>FOLD // HOLO</h3>
+            <p>Head-tracked corner-stage hologram built for half-folded phones, with a built-in desktop simulator.</p>
+          </div>
+          <div class="plate-foot">
+            <span class="route">/holo/ &middot; WebGL</span>
+            <a class="plate-link" href="/holo/">Launch &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="cluster" aria-labelledby="cluster-title">
+      <div class="sec-head">
+        <h2 id="cluster-title">The Three Nodes</h2>
+        <span class="sec-note">Proxmox VE &middot; Sample Telemetry</span>
+      </div>
+
+      <div class="nodes-grid">
+        <article class="plate">
+          <div class="node-head">
+            <span class="node-name">server</span>
+            <span class="node-ping"><span class="dot" aria-hidden="true"></span>11 ms</span>
+          </div>
+          <p class="node-role">Primary Cluster Host</p>
+          <p class="node-spec">Proxmox VE 9.2 &middot; i5-10400 &middot; 16 GB RAM &middot; NVMe + 3&times;500 GB HDD. Runs web apps, MongoDB, and agents.</p>
+        </article>
+
+        <article class="plate">
+          <div class="node-head">
+            <span class="node-name">pve2</span>
+            <span class="node-ping"><span class="dot" aria-hidden="true"></span>14 ms</span>
+          </div>
+          <p class="node-role">Minecraft Host</p>
+          <p class="node-spec">Proxmox VE 9.2 &middot; i7-1165G7 &middot; 16 GB RAM &middot; 500 GB NVMe. Dedicated to Crafty Controller and both realms.</p>
+        </article>
+
+        <article class="plate">
+          <div class="node-head">
+            <span class="node-name">pve3</span>
+            <span class="node-ping"><span class="dot" aria-hidden="true"></span>29 ms</span>
+          </div>
+          <p class="node-role">Office AI &amp; Lab Node</p>
+          <p class="node-spec">Proxmox VE 9.3 &middot; i7-14700 &middot; 16 GB RAM &middot; 500 GB SSD. Local Ollama models, QA runner, and FOLD // HOLO.</p>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      <div>
+        <p class="foot-title">Avraham Arazi</p>
+        <p class="foot-sub">Maintained with Jacob Tarab &amp; Ariel Ahunov &middot; Nightly snapshots &middot; Dec 26</p>
+      </div>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="/#/login">Owner Sign In</a>
+        <a href="/#/services">Services</a>
+        <a href="/#/topology">Topology</a>
+        <a href="../index.html">All Previews</a>
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    const copyBtn = document.querySelector('[data-copy]');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', () => {
+        const val = copyBtn.getAttribute('data-copy');
+        if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => {});
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => { copyBtn.textContent = 'Copy Address'; }, 1800);
+      });
+    }
+  </script>
+</body>
+</html>

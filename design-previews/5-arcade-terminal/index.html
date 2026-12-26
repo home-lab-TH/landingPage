@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>avrahamarazi.com — Homelab Terminal</title>
+  <!-- Sample live stats for static preview — real values come from /api/stats, /api/nodes, /api/minecraft -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #12100e;
+      --surface: #1a1714;
+      --surface-hi: #231e19;
+      --line: rgba(245, 226, 190, 0.14);
+      --ink: #f5e8ce;
+      --muted: #a4967e;
+      --amber: #f5a623;
+      --amber-soft: rgba(245, 166, 35, 0.12);
+      --ok: #68c987;
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 24px;
+      --s-6: 32px;
+      --s-7: 48px;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Subtle phosphor scanlines — pointer-events none, disabled under reduced-motion */
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0, 0, 0, 0.14) 3px,
+        rgba(0, 0, 0, 0.14) 4px
+      );
+      opacity: 0.35;
+    }
+    a, button { color: inherit; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    .skip {
+      position: absolute;
+      left: -9999px;
+      padding: var(--s-2) var(--s-4);
+      background: var(--amber);
+      color: var(--bg);
+      font-family: var(--mono);
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .skip:focus { left: var(--s-4); top: var(--s-2); z-index: 60; }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 var(--s-4);
+    }
+
+    /* Top Bar */
+    .topbar { border-bottom: 1px solid var(--line); }
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 58px;
+      gap: var(--s-3);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--amber);
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: var(--s-4);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .nav a:hover { color: var(--ink); }
+    .nav .nav-login { color: var(--amber); }
+
+    /* Hero + whoami prompt */
+    .hero {
+      padding: var(--s-6) 0 var(--s-5);
+    }
+    .prompt-box {
+      padding: var(--s-4);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 13px;
+      margin-bottom: var(--s-5);
+    }
+    .prompt-cmd {
+      color: var(--amber);
+      margin-bottom: var(--s-1);
+    }
+    .prompt-out {
+      color: var(--ink);
+      min-height: 1.6em;
+      overflow-wrap: break-word;
+    }
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 14px;
+      background: var(--amber);
+      vertical-align: -2px;
+      margin-left: 4px;
+      animation: blink 1.1s steps(1) infinite;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    h1 {
+      margin: 0 0 var(--s-3);
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: clamp(28px, 7vw, 44px);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+    }
+    .lede {
+      margin: 0 0 var(--s-5);
+      color: var(--muted);
+      max-width: 58ch;
+      font-size: 16px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-3);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s-2);
+      min-height: 44px;
+      padding: 0 var(--s-4);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 120ms ease, background-color 120ms ease, transform 90ms ease;
+    }
+    .btn:hover { border-color: var(--amber); background: var(--surface-hi); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: var(--bg);
+      font-weight: 700;
+    }
+    .btn.primary:hover { opacity: 0.92; }
+
+    /* ONE Surface Style: Terminal Panel */
+    .term-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    /* Section Head */
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--s-2);
+      margin: var(--s-6) 0 var(--s-3);
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--amber);
+    }
+    .sec-hint {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Interactive App Menu */
+    .menu-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .menu-list li + li { border-top: 1px solid var(--line); }
+    .menu-item {
+      display: grid;
+      grid-template-columns: 12px 24px 1fr auto;
+      align-items: center;
+      gap: var(--s-2);
+      width: 100%;
+      padding: var(--s-4) var(--s-3);
+      border: 0;
+      background: transparent;
+      text-align: left;
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      min-height: 68px;
+      transition: background-color 120ms ease;
+    }
+    .menu-item:hover,
+    .menu-item:focus-visible {
+      background: var(--surface-hi);
+      outline-offset: -2px;
+    }
+    .menu-item:active { background: var(--amber-soft); }
+    .caret {
+      font-family: var(--mono);
+      color: var(--amber);
+      opacity: 0;
+      font-weight: 700;
+    }
+    .menu-item:hover .caret,
+    .menu-item:focus-visible .caret,
+    .menu-item[data-active="true"] .caret { opacity: 1; }
+    .menu-idx {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .menu-main { min-width: 0; }
+    .menu-top {
+      display: flex;
+      align-items: center;
+      gap: var(--s-2);
+    }
+    .menu-icon { color: var(--amber); flex-shrink: 0; }
+    .menu-title {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .menu-desc {
+      margin: 2px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .menu-go {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--amber);
+      white-space: nowrap;
+      padding-left: var(--s-2);
+    }
+
+    /* Live Status Strip */
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .st-cell {
+      padding: var(--s-4);
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      font-family: var(--mono);
+    }
+    .st-cell:nth-child(2n) { border-right: 0; }
+    .st-cell:nth-last-child(-n+2) { border-bottom: 0; }
+    .st-k {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .st-v {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: var(--s-1);
+    }
+    .st-s {
+      display: block;
+      font-family: var(--sans);
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      flex-shrink: 0;
+    }
+
+    /* Nodes Row */
+    .nodes-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+    .node-cell {
+      padding: var(--s-4);
+      border-bottom: 1px solid var(--line);
+    }
+    .node-cell:last-child { border-bottom: 0; }
+    .node-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 13px;
+      margin-bottom: var(--s-1);
+    }
+    .node-name { color: var(--amber); font-weight: 700; }
+    .node-ping {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      color: var(--muted);
+    }
+    .node-spec {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: var(--s-6);
+      padding: var(--s-5) 0 var(--s-7);
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-4);
+    }
+    .foot-links a {
+      text-decoration: none;
+      color: var(--muted);
+      padding: var(--s-2) 0;
+    }
+    .foot-links a:hover { color: var(--amber); }
+
+    @media (min-width: 760px) {
+      .wrap { padding: 0 var(--s-5); }
+      .menu-item {
+        grid-template-columns: 18px 32px 1fr auto;
+        gap: var(--s-3);
+        padding: var(--s-4);
+      }
+      .status-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .st-cell { border-bottom: 0; }
+      .st-cell:nth-child(2n) { border-right: 1px solid var(--line); }
+      .st-cell:last-child { border-right: 0; }
+      .nodes-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .node-cell { border-bottom: 0; border-right: 1px solid var(--line); }
+      .node-cell:last-child { border-right: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .scanlines { display: none; }
+      .cursor { animation: none; }
+      .btn, .menu-item { transition: none; }
+      .btn:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2"/>
+          <polyline points="7 9 10 12 7 15"/>
+          <line x1="12" y1="15" x2="17" y2="15"/>
+        </svg>
+        <span>avrahamarazi.com</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#menu">Menu</a>
+        <a href="#status">Status</a>
+        <a class="nav-login" href="/#/login">[Login]</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section id="top" class="hero">
+      <div class="prompt-box" aria-label="Introduction">
+        <div class="prompt-cmd">$ whoami</div>
+        <div class="prompt-out"><span id="typed">Avraham Arazi — self-hosted homelab with friends Jacob Tarab &amp; Ariel Ahunov.</span><span class="cursor" aria-hidden="true"></span></div>
+      </div>
+
+      <h1>Play, read, or explore the lab.</h1>
+      <p class="lede">Six public apps and games running on three Proxmox servers at home. Tap any item below, or use Tab and Arrow keys to step through the menu.</p>
+
+      <div class="actions">
+        <a class="btn primary" href="/game/">Play Arcade 2077 &rarr;</a>
+        <a class="btn" href="/#/login">Owner Dashboard</a>
+      </div>
+    </section>
+
+    <div class="sec-head" id="menu">
+      <h2>01 // Select Program</h2>
+      <span class="sec-hint">Tab or &uarr;/&darr; &middot; Enter to open</span>
+    </div>
+
+    <section class="term-panel" aria-label="Public apps menu">
+      <ul class="menu-list" id="app-menu">
+        <li>
+          <a class="menu-item" data-active="true" href="/game/">
+            <span class="caret" aria-hidden="true">&gt;</span>
+            <span class="menu-idx">01</span>
+            <span class="menu-main">
+              <span class="menu-top">
+                <svg class="menu-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="0.9" fill="currentColor"/><circle cx="17.5" cy="13" r="0.9" fill="currentColor"/></svg>
+                <span class="menu-title">Arcade 2077</span>
+              </span>
+              <span class="menu-desc">8 cyberpunk games, Homelab Defender &amp; WILDCARD multiplayer.</span>
+            </span>
+            <span class="menu-go">/game/ &crarr;</span>
+          </a>
+        </li>
+        <li>
+          <a class="menu-item" href="/portfolio/">
+            <span class="caret" aria-hidden="true">&gt;</span>
+            <span class="menu-idx">02</span>
+            <span class="menu-main">
+              <span class="menu-top">
+                <svg class="menu-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>
+                <span class="menu-title">Portfolio</span>
+              </span>
+              <span class="menu-desc">Avraham's personal site in EN / HE with live server stats.</span>
+            </span>
+            <span class="menu-go">/portfolio/ &crarr;</span>
+          </a>
+        </li>
+        <li>
+          <a class="menu-item" href="/news/">
+            <span class="caret" aria-hidden="true">&gt;</span>
+            <span class="menu-idx">03</span>
+            <span class="menu-main">
+              <span class="menu-top">
+                <svg class="menu-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+                <span class="menu-title">News Reader</span>
+              </span>
+              <span class="menu-desc">Fast local RSS news reader stored in MongoDB.</span>
+            </span>
+            <span class="menu-go">/news/ &crarr;</span>
+          </a>
+        </li>
+        <li>
+          <a class="menu-item" href="/codezi/">
+            <span class="caret" aria-hidden="true">&gt;</span>
+            <span class="menu-idx">04</span>
+            <span class="menu-main">
+              <span class="menu-top">
+                <svg class="menu-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 8.5 21 15.5 12 21 3 15.5 3 8.5"/><path d="M12 12 21 8.5"/><path d="M12 12v9"/><path d="M12 12 3 8.5"/></svg>
+                <span class="menu-title">CodeZi</span>
+              </span>
+              <span class="menu-desc">Real-time poker, group games, and shared leaderboards.</span>
+            </span>
+            <span class="menu-go">/codezi/ &crarr;</span>
+          </a>
+        </li>
+        <li>
+          <button type="button" class="menu-item" id="copy-mc">
+            <span class="caret" aria-hidden="true">&gt;</span>
+            <span class="menu-idx">05</span>
+            <span class="menu-main">
+              <span class="menu-top">
+                <svg class="menu-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/></svg>
+                <span class="menu-title">Minecraft Realm</span>
+              </span>
+              <span class="menu-desc">Better MC [BMC5] v53 &amp; Vanilla Paper on pve2 &middot; 3/20 online.</span>
+            </span>
+            <span class="menu-go" id="mc-label">COPY &crarr;</span>
+          </button>
+        </li>
+        <li>
+          <a class="menu-item" href="/holo/">
+            <span class="caret" aria-hidden="true">&gt;</span>
+            <span class="menu-idx">06</span>
+            <span class="menu-main">
+              <span class="menu-top">
+                <svg class="menu-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 9l9 6 9-6-9-6Z"/><path d="m3 15 9 6 9-6"/></svg>
+                <span class="menu-title">FOLD // HOLO</span>
+              </span>
+              <span class="menu-desc">Head-tracked corner hologram built for foldable phones.</span>
+            </span>
+            <span class="menu-go">/holo/ &crarr;</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <div class="sec-head" id="status">
+      <h2>02 // System Status</h2>
+      <span class="sec-hint">Sample live stats &middot; Checked 2h ago</span>
+    </div>
+
+    <section class="term-panel" aria-label="Cluster status">
+      <div class="status-grid">
+        <div class="st-cell">
+          <span class="st-k">Nodes</span>
+          <span class="st-v"><span class="dot" aria-hidden="true"></span>3 / 3</span>
+          <span class="st-s">All Proxmox hosts up</span>
+        </div>
+        <div class="st-cell">
+          <span class="st-k">Containers</span>
+          <span class="st-v">15 up</span>
+          <span class="st-s">CPU 18% &middot; RAM 9.4 GB</span>
+        </div>
+        <div class="st-cell">
+          <span class="st-k">Backups</span>
+          <span class="st-v">OK</span>
+          <span class="st-s">Today, 04:15 &middot; Dec 26</span>
+        </div>
+        <div class="st-cell">
+          <span class="st-k">Minecraft</span>
+          <span class="st-v">3 / 20</span>
+          <span class="st-s">mc.avrahamarazi.com</span>
+        </div>
+      </div>
+      <div class="nodes-grid" style="border-top: 1px solid var(--line);">
+        <div class="node-cell">
+          <div class="node-head"><span class="node-name">server</span><span class="node-ping"><span class="dot" aria-hidden="true"></span>11 ms</span></div>
+          <p class="node-spec">PVE 9.2 &middot; i5-10400 &middot; 16 GB &middot; Web apps, DB &amp; agents.</p>
+        </div>
+        <div class="node-cell">
+          <div class="node-head"><span class="node-name">pve2</span><span class="node-ping"><span class="dot" aria-hidden="true"></span>14 ms</span></div>
+          <p class="node-spec">PVE 9.2 &middot; i7-1165G7 &middot; 16 GB &middot; Minecraft realms (CT 200).</p>
+        </div>
+        <div class="node-cell">
+          <div class="node-head"><span class="node-name">pve3</span><span class="node-ping"><span class="dot" aria-hidden="true"></span>29 ms</span></div>
+          <p class="node-spec">PVE 9.3 &middot; i7-14700 &middot; 16 GB &middot; Local Ollama AI, QA &amp; /holo/.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Avraham Arazi &middot; with Jacob Tarab &amp; Ariel Ahunov &middot; 42d uptime</span>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="/#/login">Owner Login</a>
+        <a href="/#/minecraft">Minecraft</a>
+        <a href="/#/topology">Topology</a>
+        <a href="../index.html">All Previews</a>
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    const typed = document.getElementById('typed'), full = typed.textContent;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      typed.textContent = ''; let i = 0;
+      const tick = () => { typed.textContent = full.slice(0, ++i); if (i < full.length) setTimeout(tick, 18); };
+      tick();
+    }
+    const items = [...document.querySelectorAll('.menu-item')];
+    const mark = (el) => items.forEach((x) => x.setAttribute('data-active', String(x === el)));
+    items.forEach((el, idx) => {
+      el.addEventListener('focus', () => mark(el));
+      el.addEventListener('mouseenter', () => mark(el));
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const next = items[(idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+          next.focus();
+        }
+      });
+    });
+    const mc = document.getElementById('copy-mc'), lbl = document.getElementById('mc-label');
+    mc.addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText('mc.avrahamarazi.com').catch(() => {});
+      lbl.textContent = 'COPIED'; setTimeout(() => { lbl.textContent = 'COPY ↵'; }, 1600);
+    });
+  </script>
+</body>
+</html>
