@@ -66,10 +66,10 @@ export function HistoryPanel() {
         <span className="tools" role="radiogroup" aria-label="Time range">{RANGES.map(([k, l]) => <button key={k} type="button" className={`toggle ${range === k ? 'on' : ''}`} onClick={() => setRange(k)}>{l}</button>)}</span></div>
       {error && <p className="message error">{error}</p>}
       <div className="charts">
-        <div><p className="chart-title">CPU <span className="muted">average {pct(avg('cpu'))}, peak {pct(peak('cpu'))}</span></p><LineChart points={points} range={range} max={Math.max(0.2, peak('cpu') * 1.2)} series={[{ key: 'cpu', label: 'CPU', color: '#ffb84d', format: pct }]} /></div>
-        <div><p className="chart-title">Memory <span className="muted">average {pct(avg('mem'))}, peak {pct(peak('mem'))}</span></p><LineChart points={points} range={range} max={1} series={[{ key: 'mem', label: 'Memory', color: '#7aa2ff', format: pct }]} /></div>
-        <div><p className="chart-title">Network <span className="muted">peak in {rate(peak('netin'))}, out {rate(peak('netout'))}</span></p><LineChart points={points} range={range} series={[{ key: 'netin', label: 'In', color: '#7aa2ff', format: rate }, { key: 'netout', label: 'Out', color: '#ffb84d', format: rate }]} /></div>
-        <div><p className="chart-title">Disk wait <span className="muted">time the CPU waits for disks</span></p><LineChart points={points} range={range} max={Math.max(0.05, peak('iowait') * 1.2)} series={[{ key: 'iowait', label: 'IO wait', color: '#f87171', format: pct }]} /></div>
+        <div><p className="chart-title">CPU <span className="muted">average {pct(avg('cpu'))}, peak {pct(peak('cpu'))}</span></p><LineChart points={points} range={range} max={Math.max(0.2, peak('cpu') * 1.2)} series={[{ key: 'cpu', label: 'CPU', color: '#f5a623', format: pct }]} /></div>
+        <div><p className="chart-title">Memory <span className="muted">average {pct(avg('mem'))}, peak {pct(peak('mem'))}</span></p><LineChart points={points} range={range} max={1} series={[{ key: 'mem', label: 'Memory', color: '#7ea8d8', format: pct }]} /></div>
+        <div><p className="chart-title">Network <span className="muted">peak in {rate(peak('netin'))}, out {rate(peak('netout'))}</span></p><LineChart points={points} range={range} series={[{ key: 'netin', label: 'In', color: '#7ea8d8', format: rate }, { key: 'netout', label: 'Out', color: '#f5a623', format: rate }]} /></div>
+        <div><p className="chart-title">Disk wait <span className="muted">time the CPU waits for disks</span></p><LineChart points={points} range={range} max={Math.max(0.05, peak('iowait') * 1.2)} series={[{ key: 'iowait', label: 'IO wait', color: '#e06c65', format: pct }]} /></div>
       </div>
     </section>
   );

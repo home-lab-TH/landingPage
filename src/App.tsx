@@ -1,6 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Overview from './pages/Overview';
-import Services from './pages/Services';
+import PublicHome from './pages/PublicHome';
 import { CommandBar } from './ui/CommandBar';
 import config from './config/services.json';
 import {
@@ -20,7 +19,9 @@ import {
 } from './lib';
 import type { AuthMeResponse, AuthUser, Page, Route, SiteState, Stats } from './lib';
 
-// Only the landing page is in the first download; every other page loads when it is opened.
+// Only the public home is in the first download; every dashboard page loads when opened.
+const Overview = lazy(() => import('./pages/Overview'));
+const Services = lazy(() => import('./pages/Services'));
 const Topology = lazy(() => import('./pages/Topology'));
 const Sites = lazy(() => import('./pages/Sites'));
 const NotesPage = lazy(() => import('./pages/Notes'));
@@ -201,23 +202,31 @@ export function App() {
 
   useEffect(() => {
     const onHash = () => {
-      setPage(pageForHash());
+      const next = pageForHash();
+      setPage(next);
       const m = window.location.hash.match(/^#\/?logs\/([a-z0-9-]+)/);
       if (m) setLogKey(m[1]);
       setMobileMenuOpen(false);
-      window.scrollTo(0, 0);
+      if (!/^#(top|menu|status|main)$/.test(window.location.hash)) {
+        window.scrollTo(0, 0);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setBar((open) => !open); return; }
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
-      if (e.key === '/' && !typing) { e.preventDefault(); search.current?.focus(); }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        if (!pass && !user && page === 'overview') return;
+        e.preventDefault();
+        setBar((open) => !open);
+        return;
+      }
+      if (e.key === '/' && !typing && search.current) { e.preventDefault(); search.current.focus(); }
       if (e.key === 'Escape' && document.activeElement === search.current) { setQuery(''); search.current?.blur(); }
       else if (e.key === 'Escape') setMobileMenuOpen(false);
     };
     window.addEventListener('hashchange', onHash);
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('keydown', onKey); };
-  }, []);
+  }, [pass, user, page]);
 
   const handleLogin = useCallback(
     (token: string, nextUser?: AuthUser) => {
@@ -271,10 +280,20 @@ export function App() {
 
   const q = query.trim().toLowerCase();
   const guestExpiry = user?.role === 'recruiter_guest' ? formatCountdown(user.expiresAt, now) : null;
+  const isPublicHome = !pass && !user && page === 'overview';
+
+  if (isPublicHome) {
+    return (
+      <>
+        <div className="scanlines" aria-hidden="true" />
+        <PublicHome stats={stats} statsError={statsError} />
+      </>
+    );
+  }
 
   return (
     <div className={`app-layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-      <div className="glow" aria-hidden="true" />
+      <div className="scanlines" aria-hidden="true" />
       {mobileMenuOpen && <div className="sidebar-backdrop" onClick={() => setMobileMenuOpen(false)} />}
 
       <aside className="sidebar" aria-label="Main navigation">
