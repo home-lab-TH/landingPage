@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homelab Blueprint — Avraham Arazi</title>
+  <!-- Sample live stats for static preview — real values come from /api/stats, /api/nodes, /api/minecraft -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --paper: #f5f3ec;
+      --plate: #faf9f5;
+      --ink: #182230;
+      --blue: #16427c;
+      --blue-soft: rgba(22, 66, 124, 0.08);
+      --line: rgba(22, 66, 124, 0.24);
+      --grid: rgba(22, 66, 124, 0.055);
+      --muted: #4f637d;
+      --ok: #1b7a56;
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 24px;
+      --s-6: 32px;
+      --s-7: 48px;
+      --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(to right, var(--grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a, button { color: inherit; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+    a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    .skip {
+      position: absolute;
+      left: -9999px;
+      padding: var(--s-2) var(--s-4);
+      background: var(--blue);
+      color: var(--plate);
+      font-family: var(--mono);
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .skip:focus { left: var(--s-4); top: var(--s-2); z-index: 20; }
+    .wrap {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 var(--s-4);
+    }
+
+    /* Engineering Title Block Header */
+    .sheet-bar {
+      background: var(--plate);
+      border-bottom: 1.5px solid var(--blue);
+    }
+    .sheet-bar-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      min-height: 58px;
+      padding: var(--s-2) 0;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      color: var(--blue);
+      text-transform: uppercase;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: var(--s-4);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+    }
+    .nav a:hover { color: var(--blue); }
+    .nav .nav-login {
+      color: var(--blue);
+      font-weight: 500;
+    }
+
+    /* Hero */
+    .hero {
+      padding: var(--s-6) 0 var(--s-5);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-5);
+      align-items: end;
+    }
+    .sheet-tag {
+      margin: 0 0 var(--s-2);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+    h1 {
+      margin: 0 0 var(--s-3);
+      font-size: clamp(28px, 6.5vw, 42px);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+    .lede {
+      margin: 0 0 var(--s-4);
+      color: var(--muted);
+      max-width: 56ch;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-3);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s-2);
+      min-height: 42px;
+      padding: 0 var(--s-4);
+      border: 1.5px solid var(--blue);
+      border-radius: 2px;
+      background: var(--plate);
+      color: var(--blue);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 140ms ease, transform 90ms ease;
+    }
+    .btn:hover { background: var(--blue-soft); }
+    .btn:active { transform: translateY(1px); }
+    .btn.solid {
+      background: var(--blue);
+      color: var(--plate);
+    }
+    .btn.solid:hover { background: #103260; }
+
+    /* ONE Card / Spec Plate Style */
+    .spec-box {
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 2px;
+      position: relative;
+    }
+    .spec-box::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--blue);
+      border-left: 2px solid var(--blue);
+      pointer-events: none;
+    }
+
+    /* Title-block live status strip */
+    .status-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-bottom: var(--s-6);
+    }
+    .st-cell {
+      padding: var(--s-3) var(--s-4);
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .st-cell:nth-child(2n) { border-right: 0; }
+    .st-cell:nth-last-child(-n+2) { border-bottom: 0; }
+    .st-k {
+      display: block;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .st-v {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--blue);
+      margin-top: 2px;
+    }
+    .st-s {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      flex-shrink: 0;
+    }
+
+    /* Section Head */
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--s-2);
+      margin: var(--s-6) 0 var(--s-4);
+      padding-bottom: var(--s-2);
+      border-bottom: 1px solid var(--line);
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .sec-code {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* Clickable Responsive SVG Rack Schematic */
+    .diagram-plate {
+      padding: var(--s-4);
+    }
+    .edge-bus {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+      padding: var(--s-2) var(--s-3);
+      margin-bottom: var(--s-4);
+      border: 1px dashed var(--line);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--blue);
+      text-transform: uppercase;
+    }
+    .rack-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+      align-items: start;
+    }
+    .diagram-svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .svg-slot { cursor: pointer; }
+    .svg-slot rect.slot-bg {
+      fill: #faf9f5;
+      stroke: #16427c;
+      stroke-width: 1.1;
+      transition: fill 120ms ease;
+    }
+    .svg-slot:hover rect.slot-bg { fill: #e8eff8; }
+    .svg-slot.active rect.slot-bg {
+      fill: #16427c;
+    }
+    .svg-slot.active text { fill: #faf9f5; }
+    .svg-slot.active circle.led { fill: #8ef0c5; }
+
+    /* Schematic Inspector Callout */
+    .inspector {
+      margin-top: var(--s-4);
+      padding-top: var(--s-4);
+      border-top: 1px dashed var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+    }
+    .insp-k {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
+      display: block;
+    }
+    .insp-title {
+      margin: 2px 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .insp-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* Apps Grid */
+    .apps-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--s-4);
+    }
+    .app-card {
+      padding: var(--s-4);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--s-3);
+    }
+    .app-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--blue);
+    }
+    .app-card h3 {
+      margin: var(--s-2) 0 var(--s-1);
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .app-card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .app-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-2);
+      padding-top: var(--s-3);
+      border-top: 1px solid var(--line);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .app-node {
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .app-link {
+      color: var(--blue);
+      text-decoration: none;
+      background: none;
+      border: 0;
+      padding: var(--s-2) 0;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .app-link:hover { text-decoration: underline; }
+
+    /* Footer */
+    footer {
+      margin-top: var(--s-7);
+      padding: var(--s-4) 0 var(--s-6);
+      border-top: 1.5px solid var(--blue);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-4);
+    }
+    .foot-links a {
+      text-decoration: none;
+      color: var(--blue);
+      padding: var(--s-2) 0;
+    }
+    .foot-links a:hover { text-decoration: underline; }
+
+    @media (min-width: 760px) {
+      .wrap { padding: 0 var(--s-5); }
+      .status-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .st-cell { border-bottom: 0; }
+      .st-cell:nth-child(2n) { border-right: 1px solid var(--line); }
+      .st-cell:last-child { border-right: 0; }
+      .apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 960px) {
+      .rack-grid { grid-template-columns: 1.24fr 0.94fr 0.94fr; }
+    }
+    @media (min-width: 1020px) {
+      .apps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .btn, .svg-slot rect.slot-bg { transition: none; }
+      .btn:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="sheet-bar">
+    <div class="wrap sheet-bar-inner">
+      <a class="brand" href="#top">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18"/>
+          <line x1="3" y1="9" x2="21" y2="9"/>
+          <line x1="3" y1="15" x2="21" y2="15"/>
+          <circle cx="7" cy="6" r="1" fill="currentColor"/>
+          <circle cx="7" cy="12" r="1" fill="currentColor"/>
+          <circle cx="7" cy="18" r="1" fill="currentColor"/>
+        </svg>
+        <span>DWG-01 // HOMELAB</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#schematic">Rack</a>
+        <a href="#apps">Apps</a>
+        <a class="nav-login" href="/#/login">Owner Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section id="top" class="hero">
+      <div>
+        <p class="sheet-tag">REV DEC 26 &middot; DRAWN BY A. ARAZI, J. TARAB &amp; A. AHUNOV</p>
+        <h1>Three nodes, fifteen containers, six public apps.</h1>
+        <p class="lede">Avraham Arazi's self-hosted Proxmox lab — built and shared with friends Jacob Tarab and Ariel Ahunov. Open a live app below or tap any unit on the rack schematic.</p>
+        <div class="actions">
+          <a class="btn solid" href="/game/">Open Arcade 2077</a>
+          <a class="btn" href="#schematic">Inspect Rack</a>
+          <a class="btn" href="/#/login">Owner Dashboard</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="spec-box status-strip" aria-label="Cluster status">
+      <div class="st-cell">
+        <span class="st-k">01 &middot; Proxmox Nodes</span>
+        <span class="st-v"><span class="dot" aria-hidden="true"></span>3 / 3 UP</span>
+        <span class="st-s">server &middot; pve2 &middot; pve3</span>
+      </div>
+      <div class="st-cell">
+        <span class="st-k">02 &middot; Containers</span>
+        <span class="st-v">15 ACTIVE</span>
+        <span class="st-s">CPU 18% &middot; RAM 9.4 / 16 GB</span>
+      </div>
+      <div class="st-cell">
+        <span class="st-k">03 &middot; Nightly Backups</span>
+        <span class="st-v">VERIFIED</span>
+        <span class="st-s">Today, 04:15 &middot; Dec 26</span>
+      </div>
+      <div class="st-cell">
+        <span class="st-k">04 &middot; Uptime</span>
+        <span class="st-v">42 DAYS</span>
+        <span class="st-s">Sample telemetry &middot; 2h ago</span>
+      </div>
+    </div>
+
+    <div class="sec-head" id="schematic">
+      <h2>Rack &amp; Node Schematic</h2>
+      <span class="sec-code">FIG 1.0 &middot; TAP ANY UNIT TO INSPECT</span>
+    </div>
+
+    <section class="spec-box diagram-plate" aria-label="Interactive homelab rack diagram">
+      <div class="edge-bus">
+        <span>EDGE: CLOUDFLARE + TAILSCALE FUNNEL</span>
+        <span>3 NODES</span>
+      </div>
+
+      <div class="rack-grid">
+        <!-- Node 1: server -->
+        <svg class="diagram-svg" viewBox="0 0 340 318" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Node 01 server containers">
+          <rect x="2" y="2" width="336" height="314" fill="none" stroke="#16427c" stroke-width="1.5"/>
+          <rect x="2" y="2" width="336" height="34" fill="#e8eff8" stroke="#16427c" stroke-width="1.5"/>
+          <text x="14" y="24" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="500" fill="#16427c">NODE 01 // server</text>
+          <text x="326" y="24" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="#1b7a56">11 ms &middot; PVE 9.2</text>
+          <g class="svg-slot active" data-slot="arcade" tabindex="0" role="button" aria-label="Inspect CT 112 Arcade 2077">
+            <rect class="slot-bg" x="14" y="48" width="312" height="36"/>
+            <circle class="led" cx="28" cy="66" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="70" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 112  Arcade 2077 (/game/)</text>
+          </g>
+          <g class="svg-slot" data-slot="codezi" tabindex="0" role="button" aria-label="Inspect CT 100 CodeZi">
+            <rect class="slot-bg" x="14" y="92" width="312" height="36"/>
+            <circle class="led" cx="28" cy="110" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="114" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 100  CodeZi (/codezi/)</text>
+          </g>
+          <g class="svg-slot" data-slot="portfolio" tabindex="0" role="button" aria-label="Inspect CT 101 Proxy and Portfolio">
+            <rect class="slot-bg" x="14" y="136" width="312" height="36"/>
+            <circle class="led" cx="28" cy="154" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="158" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 101  Proxy &amp; Portfolio</text>
+          </g>
+          <g class="svg-slot" data-slot="news" tabindex="0" role="button" aria-label="Inspect CT 110 News Reader">
+            <rect class="slot-bg" x="14" y="180" width="312" height="36"/>
+            <circle class="led" cx="28" cy="198" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="202" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 110  News Reader (/news/)</text>
+          </g>
+          <g class="svg-slot" data-slot="core" tabindex="0" role="button" aria-label="Inspect CT 105, 106, 111 Core Stack">
+            <rect class="slot-bg" x="14" y="224" width="312" height="58"/>
+            <circle class="led" cx="28" cy="245" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="249" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 105 FrontPage &middot; CT 106 DB</text>
+            <text x="40" y="268" font-family="IBM Plex Mono, monospace" font-size="11" fill="#4f637d">CT 111 Agents &middot; CT 113 WILDCARD</text>
+          </g>
+          <text x="14" y="303" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#4f637d">i5-10400 &middot; 16 GB RAM &middot; NVMe + 3x500 GB</text>
+        </svg>
+
+        <!-- Node 2: pve2 -->
+        <svg class="diagram-svg" viewBox="0 0 264 318" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Node 02 pve2 containers">
+          <rect x="2" y="2" width="260" height="314" fill="none" stroke="#16427c" stroke-width="1.5"/>
+          <rect x="2" y="2" width="260" height="34" fill="#e8eff8" stroke="#16427c" stroke-width="1.5"/>
+          <text x="14" y="24" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="500" fill="#16427c">NODE 02 // pve2</text>
+          <text x="250" y="24" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="#1b7a56">14 ms</text>
+          <g class="svg-slot" data-slot="minecraft" tabindex="0" role="button" aria-label="Inspect CT 200 Minecraft Realm">
+            <rect class="slot-bg" x="14" y="48" width="236" height="106"/>
+            <circle class="led" cx="28" cy="69" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="73" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 200  Minecraft</text>
+            <text x="40" y="95" font-family="IBM Plex Mono, monospace" font-size="11" fill="#4f637d">Better MC [BMC5] v53</text>
+            <text x="40" y="114" font-family="IBM Plex Mono, monospace" font-size="11" fill="#4f637d">Vanilla Paper &middot; 3/20 up</text>
+            <text x="40" y="136" font-family="IBM Plex Mono, monospace" font-size="11" fill="#16427c">mc.avrahamarazi.com</text>
+          </g>
+          <rect x="14" y="172" width="236" height="68" fill="none" stroke="#16427c" stroke-width="1" stroke-dasharray="4 3"/>
+          <text x="28" y="198" font-family="IBM Plex Mono, monospace" font-size="11" fill="#16427c">NIGHTLY BACKUP JOB</text>
+          <text x="28" y="218" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#4f637d">04:15 &rarr; server backup2</text>
+          <text x="14" y="303" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#4f637d">i7-1165G7 &middot; 16 GB &middot; 500G NVMe</text>
+        </svg>
+
+        <!-- Node 3: pve3 -->
+        <svg class="diagram-svg" viewBox="0 0 264 318" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Node 03 pve3 containers">
+          <rect x="2" y="2" width="260" height="314" fill="none" stroke="#16427c" stroke-width="1.5"/>
+          <rect x="2" y="2" width="260" height="34" fill="#e8eff8" stroke="#16427c" stroke-width="1.5"/>
+          <text x="14" y="24" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="500" fill="#16427c">NODE 03 // pve3</text>
+          <text x="250" y="24" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="#1b7a56">29 ms</text>
+          <g class="svg-slot" data-slot="holo" tabindex="0" role="button" aria-label="Inspect CT 306 FOLD HOLO">
+            <rect class="slot-bg" x="14" y="48" width="236" height="64"/>
+            <circle class="led" cx="28" cy="69" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="73" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 306  FOLD // HOLO</text>
+            <text x="40" y="95" font-family="IBM Plex Mono, monospace" font-size="11" fill="#4f637d">/holo/ &middot; Foldable 3D stage</text>
+          </g>
+          <g class="svg-slot" data-slot="ai" tabindex="0" role="button" aria-label="Inspect pve3 AI and QA services">
+            <rect class="slot-bg" x="14" y="126" width="236" height="114"/>
+            <circle class="led" cx="28" cy="147" r="3.5" fill="#1b7a56"/>
+            <text x="40" y="151" font-family="IBM Plex Mono, monospace" font-size="12" fill="#182230">CT 301  Ollama AI</text>
+            <text x="40" y="174" font-family="IBM Plex Mono, monospace" font-size="11" fill="#4f637d">CT 302  Uptime Kuma</text>
+            <text x="40" y="196" font-family="IBM Plex Mono, monospace" font-size="11" fill="#4f637d">CT 304  CI AI-Worker</text>
+            <text x="40" y="218" font-family="IBM Plex Mono, monospace" font-size="11" fill="#4f637d">CT 305  Playwright QA</text>
+          </g>
+          <text x="14" y="303" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="#4f637d">i7-14700 &middot; 16 GB &middot; 500G SSD</text>
+        </svg>
+      </div>
+
+      <div class="inspector" aria-live="polite">
+        <div>
+          <span class="insp-k" id="insp-k">SELECTED UNIT // CT 112 &middot; server</span>
+          <h3 class="insp-title" id="insp-title">Arcade 2077</h3>
+          <p class="insp-desc" id="insp-desc">Eight cyberpunk browser games with SSO saves, leaderboards, and WILDCARD multiplayer.</p>
+        </div>
+        <a class="btn solid" id="insp-link" href="/game/">Open /game/</a>
+      </div>
+    </section>
+
+    <div class="sec-head" id="apps">
+      <h2>Public Endpoints</h2>
+      <span class="sec-code">CALLOUT INDEX APP-01 .. APP-06</span>
+    </div>
+
+    <section class="apps-grid" aria-label="Public apps catalogue">
+      <article class="spec-box app-card">
+        <div>
+          <div class="app-head">
+            <span>APP-01 // CT 112</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="0.9" fill="currentColor"/><circle cx="17.5" cy="13" r="0.9" fill="currentColor"/></svg>
+          </div>
+          <h3>Arcade 2077</h3>
+          <p>Cyberpunk 2077 game hub with 8 browser games, Homelab Defender, and multiplayer.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-node">server &middot; /game/</span>
+          <a class="app-link" href="/game/">OPEN &rarr;</a>
+        </div>
+      </article>
+
+      <article class="spec-box app-card">
+        <div>
+          <div class="app-head">
+            <span>APP-02 // CT 101</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>
+          </div>
+          <h3>Portfolio</h3>
+          <p>Avraham Arazi's bilingual (EN / HE) site wired directly to live server stats.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-node">server &middot; /portfolio/</span>
+          <a class="app-link" href="/portfolio/">OPEN &rarr;</a>
+        </div>
+      </article>
+
+      <article class="spec-box app-card">
+        <div>
+          <div class="app-head">
+            <span>APP-03 // CT 110</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+          </div>
+          <h3>News Reader</h3>
+          <p>Self-hosted local RSS feed reader archiving articles in shared MongoDB.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-node">server &middot; /news/</span>
+          <a class="app-link" href="/news/">OPEN &rarr;</a>
+        </div>
+      </article>
+
+      <article class="spec-box app-card">
+        <div>
+          <div class="app-head">
+            <span>APP-04 // CT 100</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 8.5 21 15.5 12 21 3 15.5 3 8.5"/><path d="M12 12 21 8.5"/><path d="M12 12v9"/><path d="M12 12 3 8.5"/></svg>
+          </div>
+          <h3>CodeZi</h3>
+          <p>Real-time poker, group games, and scoreboards powered by Socket.io.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-node">server &middot; /codezi/</span>
+          <a class="app-link" href="/codezi/">OPEN &rarr;</a>
+        </div>
+      </article>
+
+      <article class="spec-box app-card">
+        <div>
+          <div class="app-head">
+            <span>APP-05 // CT 200</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/></svg>
+          </div>
+          <h3>Minecraft Realm</h3>
+          <p>Better MC [BMC5] v53 &amp; Vanilla Paper on pve2, nightly backups at 04:15.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-node">mc.avrahamarazi.com</span>
+          <button type="button" class="app-link" id="copy-mc">COPY &rarr;</button>
+        </div>
+      </article>
+
+      <article class="spec-box app-card">
+        <div>
+          <div class="app-head">
+            <span>APP-06 // CT 306</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 9l9 6 9-6-9-6Z"/><path d="m3 15 9 6 9-6"/></svg>
+          </div>
+          <h3>FOLD // HOLO</h3>
+          <p>Head-tracked corner hologram designed for foldable phones with desktop simulator.</p>
+        </div>
+        <div class="app-foot">
+          <span class="app-node">pve3 &middot; /holo/</span>
+          <a class="app-link" href="/holo/">OPEN &rarr;</a>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <span>AVRAHAM ARAZI &middot; WITH JACOB TARAB &amp; ARIEL AHUNOV &middot; SHEET 01/01</span>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="/#/login">Owner Login</a>
+        <a href="/#/services">Services</a>
+        <a href="/#/topology">Topology</a>
+        <a href="../index.html">All Previews</a>
+      </nav>
+    </footer>
+  </main>
+
+  <script>
+    const INFO = {
+      arcade: ['CT 112 · server', 'Arcade 2077', 'Eight cyberpunk browser games with SSO saves, leaderboards, and WILDCARD multiplayer.', '/game/', 'Open /game/'],
+      codezi: ['CT 100 · server', 'CodeZi', 'Real-time poker, group games, and shared scoreboards built on React and Socket.io.', '/codezi/', 'Open /codezi/'],
+      portfolio: ['CT 101 · server', 'Proxy & Portfolio', 'Nginx edge reverse proxy and Avraham Arazi bilingual portfolio with live stats.', '/portfolio/', 'Open /portfolio/'],
+      news: ['CT 110 · server', 'News Reader', 'Local RSS feed reader backed by the shared MongoDB container on CT 106.', '/news/', 'Open /news/'],
+      core: ['CT 105 / 106 / 111 · server', 'Dashboard, MongoDB & Agents', 'FrontPage dashboard, MongoDB 7 database, and 24/7 automation agents hub.', '/#/login', 'Owner Sign In'],
+      minecraft: ['CT 200 · pve2', 'Minecraft Realm', 'Better MC [BMC5] v53 and Vanilla Paper managed by Crafty Controller. Join: mc.avrahamarazi.com.', '/#/minecraft', 'Minecraft Page'],
+      holo: ['CT 306 · pve3', 'FOLD // HOLO', 'Head-tracked corner-stage hologram built for foldable phones, plus simulator mode.', '/holo/', 'Open /holo/'],
+      ai: ['CT 301–305 · pve3', 'Office AI & QA Stack', 'Local Ollama models, Uptime Kuma external checks, CI worker, and Playwright QA.', '/#/pve3', 'View PVE3']
+    };
+    const slots = document.querySelectorAll('.svg-slot');
+    const select = (el) => {
+      const d = INFO[el.dataset.slot]; if (!d) return;
+      slots.forEach((s) => s.classList.toggle('active', s === el));
+      document.getElementById('insp-k').textContent = 'SELECTED UNIT // ' + d[0];
+      document.getElementById('insp-title').textContent = d[1];
+      document.getElementById('insp-desc').textContent = d[2];
+      const a = document.getElementById('insp-link'); a.href = d[3]; a.textContent = d[4];
+    };
+    slots.forEach((el) => {
+      el.addEventListener('click', () => select(el));
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(el); } });
+    });
+    const mc = document.getElementById('copy-mc');
+    mc.addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText('mc.avrahamarazi.com').catch(() => {});
+      mc.textContent = 'COPIED'; setTimeout(() => { mc.textContent = 'COPY →'; }, 1600);
+    });
+  </script>
+</body>
+</html>

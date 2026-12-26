@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avraham's Homelab — Apps &amp; Status</title>
+  <!-- Sample live stats for static preview — real values come from /api/stats, /api/nodes, /api/minecraft -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f2f2f7;
+      --surface: #ffffff;
+      --surface-muted: #e9e9ef;
+      --ink: #1c1c1e;
+      --muted: #636366;
+      --line: rgba(60, 60, 67, 0.14);
+      --accent: #007aff;
+      --accent-tint: rgba(0, 122, 255, 0.1);
+      --ok: #248a3d;
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 24px;
+      --s-6: 32px;
+      --s-7: 48px;
+      --radius: 14px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+      font-size: 15px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    a, button, input { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+    a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .skip {
+      position: absolute;
+      left: -9999px;
+      padding: var(--s-2) var(--s-4);
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+    }
+    .skip:focus { left: var(--s-4); top: var(--s-2); z-index: 30; }
+
+    /* Translucent iOS-like navigation bar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(242, 242, 247, 0.88);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 var(--s-4);
+    }
+    .navbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 54px;
+      gap: var(--s-3);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      text-decoration: none;
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .nav-signin {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 0 var(--s-3);
+      border-radius: 999px;
+      background: var(--accent-tint);
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: background-color 140ms ease, transform 90ms ease;
+    }
+    .nav-signin:hover { background: rgba(0, 122, 255, 0.16); }
+    .nav-signin:active { transform: scale(0.97); }
+
+    /* Hero */
+    .hero {
+      padding: var(--s-5) 0 var(--s-4);
+    }
+    h1 {
+      margin: 0 0 var(--s-2);
+      font-size: clamp(28px, 7vw, 38px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+    }
+    .lede {
+      margin: 0 0 var(--s-4);
+      color: var(--muted);
+      max-width: 58ch;
+      font-size: 15px;
+    }
+    .hero-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+    }
+
+    /* Segmented Control */
+    .segmented {
+      display: inline-grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      padding: 3px;
+      background: var(--surface-muted);
+      border-radius: 10px;
+      width: 100%;
+    }
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      min-height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 140ms ease, transform 90ms ease;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .seg-btn:active { transform: scale(0.97); }
+
+    .owner-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--s-2);
+      width: 100%;
+      min-height: 44px;
+      padding: 0 var(--s-4);
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: opacity 140ms ease, transform 90ms ease;
+    }
+    .owner-pill:hover { opacity: 0.92; }
+    .owner-pill:active { transform: scale(0.98); }
+
+    /* One Card Style: Grouped Inset White Card */
+    .section-label {
+      margin: var(--s-5) 0 var(--s-2) var(--s-3);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    /* Status Strip */
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .stat-cell {
+      padding: var(--s-4);
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .stat-cell:nth-child(2n) { border-right: 0; }
+    .stat-cell:nth-last-child(-n+2) { border-bottom: 0; }
+    .stat-k {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: var(--s-1);
+    }
+    .stat-v {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-s {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      flex-shrink: 0;
+    }
+    .group-caption {
+      margin: var(--s-2) var(--s-3) 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* App Rows */
+    .app-list {
+      display: grid;
+      grid-template-columns: 1fr;
+    }
+    .app-row {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: var(--s-3);
+      padding: var(--s-3) var(--s-4);
+      position: relative;
+    }
+    .app-row + .app-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 72px;
+      right: 0;
+      height: 1px;
+      background: var(--line);
+    }
+    .app-row[hidden] { display: none; }
+    .app-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      background: var(--bg);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .app-meta { min-width: 0; }
+    .app-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .app-desc {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+      overflow-wrap: break-word;
+    }
+    .app-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 68px;
+      min-height: 34px;
+      padding: 0 var(--s-3);
+      border: 0;
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, transform 90ms ease;
+    }
+    .app-btn:hover { background: var(--accent-tint); }
+    .app-btn:active { transform: scale(0.96); }
+
+    /* Grouped Settings & Node Rows */
+    .split-groups {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+      padding: var(--s-3) var(--s-4);
+      min-height: 48px;
+      text-decoration: none;
+      color: inherit;
+      position: relative;
+    }
+    .setting-row + .setting-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: var(--s-4);
+      right: 0;
+      height: 1px;
+      background: var(--line);
+    }
+    a.setting-row:hover { background: rgba(0, 0, 0, 0.025); }
+    a.setting-row:active { background: rgba(0, 0, 0, 0.055); }
+    .setting-main { min-width: 0; }
+    .setting-label {
+      display: block;
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .setting-sub {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .setting-sub.spec-line { margin-top: 2px; }
+    body.hide-specs .spec-line { display: none; }
+    .setting-val {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      font-size: 14px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Native-style iOS Switch */
+    .switch {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 48px;
+      height: 28px;
+      border-radius: 999px;
+      background: #d1d1d6;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 160ms ease;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+      transition: transform 160ms ease;
+    }
+    .switch:checked { background: var(--ok); }
+    .switch:checked::after { transform: translateX(20px); }
+
+    /* Bottom / Modal Sheet */
+    dialog.sheet {
+      margin: auto auto 0;
+      width: min(100%, 460px);
+      max-width: 100%;
+      border: 0;
+      border-radius: 20px 20px 0 0;
+      padding: var(--s-5) var(--s-4) var(--s-6);
+      background: var(--surface);
+      color: var(--ink);
+    }
+    dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.36); }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: var(--s-4);
+    }
+    .sheet-head h3 { margin: 0; font-size: 18px; font-weight: 700; }
+    .sheet-close {
+      border: 0;
+      background: var(--bg);
+      color: var(--muted);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .sheet-box {
+      background: var(--bg);
+      border-radius: 12px;
+      padding: var(--s-3) var(--s-4);
+      margin-bottom: var(--s-4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+    }
+    .sheet-code {
+      font-size: 14px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+    .sheet-worlds {
+      margin: 0 0 var(--s-4);
+      padding: 0;
+      list-style: none;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .sheet-worlds li { padding: var(--s-1) 0; }
+    .sheet-worlds strong { color: var(--ink); }
+
+    /* Footer */
+    footer {
+      margin-top: var(--s-6);
+      padding: var(--s-4) var(--s-3) var(--s-7);
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s-3);
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-4);
+    }
+    .foot-links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+      padding: var(--s-2) 0;
+    }
+
+    @media (min-width: 760px) {
+      .wrap { padding: 0 var(--s-5); }
+      .segmented { max-width: 300px; }
+      .owner-pill { width: auto; min-height: 40px; }
+      .status-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .stat-cell { border-bottom: 0; }
+      .stat-cell:nth-child(2n) { border-right: 1px solid var(--line); }
+      .stat-cell:last-child { border-right: 0; }
+      .app-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .app-row { border-bottom: 1px solid var(--line); }
+      .app-row:nth-child(odd) { border-right: 1px solid var(--line); }
+      .app-row:nth-last-child(-n+2) { border-bottom: 0; }
+      .app-row + .app-row::before { display: none; }
+      .split-groups { grid-template-columns: 1fr 1fr; gap: var(--s-5); }
+      dialog.sheet { margin: auto; border-radius: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .nav-signin, .seg-btn, .owner-pill, .app-btn, .switch, .switch::after { transition: none; }
+      .nav-signin:active, .seg-btn:active, .owner-pill:active, .app-btn:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="navbar">
+    <div class="wrap navbar-inner">
+      <a class="brand" href="#top">
+        <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect width="28" height="28" rx="7" fill="#1c1c1e"/>
+          <rect x="6" y="7" width="16" height="3.2" rx="1.6" fill="#ffffff"/>
+          <rect x="6" y="12.4" width="16" height="3.2" rx="1.6" fill="#ffffff"/>
+          <rect x="6" y="17.8" width="10" height="3.2" rx="1.6" fill="#007aff"/>
+        </svg>
+        <span>Homelab</span>
+      </a>
+      <a class="nav-signin" href="/#/login">Sign In</a>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section id="top" class="hero">
+      <h1>Avraham's Homelab</h1>
+      <p class="lede">Self-hosted apps, games, and three Proxmox servers run by Avraham Arazi with Jacob Tarab and Ariel Ahunov.</p>
+      <div class="hero-bar">
+        <div class="segmented" role="group" aria-label="Filter apps">
+          <button type="button" class="seg-btn" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="seg-btn" data-filter="play" aria-pressed="false">Play</button>
+          <button type="button" class="seg-btn" data-filter="tools" aria-pressed="false">Tools</button>
+        </div>
+        <a class="owner-pill" href="/#/login">Owner Dashboard</a>
+      </div>
+    </section>
+
+    <h2 class="section-label">Live Status</h2>
+    <section class="card" aria-label="Cluster vitals">
+      <div class="status-grid">
+        <div class="stat-cell">
+          <span class="stat-k">Proxmox Nodes</span>
+          <span class="stat-v"><span class="dot" aria-hidden="true"></span>3 / 3</span>
+          <span class="stat-s">All online</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">Containers</span>
+          <span class="stat-v">15</span>
+          <span class="stat-s">CPU 18% &middot; 9.4 GB RAM</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">Nightly Backups</span>
+          <span class="stat-v">OK</span>
+          <span class="stat-s">Today, 04:15 &middot; Dec 26</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">Minecraft</span>
+          <span class="stat-v">3 / 20</span>
+          <span class="stat-s">2 worlds running</span>
+        </div>
+      </div>
+    </section>
+    <p class="group-caption">Sample telemetry &middot; Last verified 2 hours ago.</p>
+
+    <h2 class="section-label">Open an App</h2>
+    <section class="card" aria-label="Public apps">
+      <div class="app-list">
+        <article class="app-row" data-cat="play">
+          <div class="app-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="3"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="1" fill="currentColor"/><circle cx="17.5" cy="13" r="1" fill="currentColor"/></svg>
+          </div>
+          <div class="app-meta">
+            <h3 class="app-title">Arcade 2077</h3>
+            <p class="app-desc">8 cyberpunk games, WILDCARD multiplayer &amp; leaderboards.</p>
+          </div>
+          <a class="app-btn" href="/game/">Play</a>
+        </article>
+
+        <article class="app-row" data-cat="tools">
+          <div class="app-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>
+          </div>
+          <div class="app-meta">
+            <h3 class="app-title">Portfolio</h3>
+            <p class="app-desc">Avraham's profile in EN / HE with live server stats.</p>
+          </div>
+          <a class="app-btn" href="/portfolio/">Open</a>
+        </article>
+
+        <article class="app-row" data-cat="tools">
+          <div class="app-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+          </div>
+          <div class="app-meta">
+            <h3 class="app-title">News Reader</h3>
+            <p class="app-desc">Local RSS reader backed by MongoDB.</p>
+          </div>
+          <a class="app-btn" href="/news/">Read</a>
+        </article>
+
+        <article class="app-row" data-cat="play">
+          <div class="app-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 3 21 8.5 21 15.5 12 21 3 15.5 3 8.5"/><path d="M12 12 21 8.5"/><path d="M12 12v9"/><path d="M12 12 3 8.5"/></svg>
+          </div>
+          <div class="app-meta">
+            <h3 class="app-title">CodeZi</h3>
+            <p class="app-desc">Real-time poker, group games, and scoreboards.</p>
+          </div>
+          <a class="app-btn" href="/codezi/">Open</a>
+        </article>
+
+        <article class="app-row" data-cat="play">
+          <div class="app-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/></svg>
+          </div>
+          <div class="app-meta">
+            <h3 class="app-title">Minecraft Realm</h3>
+            <p class="app-desc">Better MC v53 &amp; Vanilla Paper &middot; mc.avrahamarazi.com</p>
+          </div>
+          <button type="button" class="app-btn" id="open-mc-sheet">Join</button>
+        </article>
+
+        <article class="app-row" data-cat="play">
+          <div class="app-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 9l9 6 9-6-9-6Z"/><path d="m3 15 9 6 9-6"/></svg>
+          </div>
+          <div class="app-meta">
+            <h3 class="app-title">FOLD // HOLO</h3>
+            <p class="app-desc">Head-tracked corner hologram for foldable phones.</p>
+          </div>
+          <a class="app-btn" href="/holo/">Open</a>
+        </article>
+      </div>
+    </section>
+
+    <div class="split-groups">
+      <div>
+        <h2 class="section-label">Cluster Nodes</h2>
+        <section class="card" aria-label="Proxmox nodes">
+          <div class="setting-row">
+            <div class="setting-main">
+              <span class="setting-label">server</span>
+              <span class="setting-sub">Primary web, DB &amp; agents host</span>
+              <span class="setting-sub spec-line">PVE 9.2 &middot; i5-10400 &middot; 16 GB &middot; NVMe + 3 HDD</span>
+            </div>
+            <span class="setting-val"><span class="dot" aria-hidden="true"></span>11 ms</span>
+          </div>
+          <div class="setting-row">
+            <div class="setting-main">
+              <span class="setting-label">pve2</span>
+              <span class="setting-sub">Minecraft realms (CT 200)</span>
+              <span class="setting-sub spec-line">PVE 9.2 &middot; i7-1165G7 &middot; 16 GB &middot; 500 GB NVMe</span>
+            </div>
+            <span class="setting-val"><span class="dot" aria-hidden="true"></span>14 ms</span>
+          </div>
+          <div class="setting-row">
+            <div class="setting-main">
+              <span class="setting-label">pve3</span>
+              <span class="setting-sub">Office AI, QA &amp; hologram node</span>
+              <span class="setting-sub spec-line">PVE 9.3 &middot; i7-14700 &middot; 16 GB &middot; 500 GB SSD</span>
+            </div>
+            <span class="setting-val"><span class="dot" aria-hidden="true"></span>29 ms</span>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <h2 class="section-label">Lab Info &amp; Preferences</h2>
+        <section class="card" aria-label="Homelab settings and info">
+          <div class="setting-row">
+            <div class="setting-main">
+              <span class="setting-label">Operators</span>
+              <span class="setting-sub">Avraham Arazi, Jacob Tarab, Ariel Ahunov</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-main">
+              <span class="setting-label">Nightly Backups</span>
+              <span class="setting-sub">Automated snapshots at 04:15</span>
+            </div>
+            <span class="setting-val">Dec 26 &middot; OK</span>
+          </div>
+          <label class="setting-row" for="specs-switch">
+            <span class="setting-main">
+              <span class="setting-label">Hardware Specs</span>
+              <span class="setting-sub">Show CPU and memory under nodes</span>
+            </span>
+            <input id="specs-switch" class="switch" type="checkbox" role="switch" checked>
+          </label>
+          <a class="setting-row" href="/#/login">
+            <span class="setting-main">
+              <span class="setting-label">Owner Dashboard</span>
+              <span class="setting-sub">Containers, logs, and controls</span>
+            </span>
+            <span class="setting-val">Sign In &rsaquo;</span>
+          </a>
+        </section>
+      </div>
+    </div>
+
+    <footer>
+      <span>avrahamarazi.com &middot; 3 Proxmox nodes &middot; 42 days uptime</span>
+      <nav class="foot-links" aria-label="Footer">
+        <a href="/#/services">Services</a>
+        <a href="/#/topology">Topology</a>
+        <a href="/#/minecraft">Minecraft</a>
+        <a href="../index.html">All Previews</a>
+      </nav>
+    </footer>
+  </main>
+
+  <dialog class="sheet" id="mc-sheet" aria-labelledby="mc-sheet-title">
+    <div class="sheet-head">
+      <h3 id="mc-sheet-title">Minecraft Realm</h3>
+      <button type="button" class="sheet-close" id="close-mc-sheet" aria-label="Close sheet">&times;</button>
+    </div>
+    <div class="sheet-box">
+      <span class="sheet-code">mc.avrahamarazi.com</span>
+      <button type="button" class="app-btn" id="copy-mc">Copy</button>
+    </div>
+    <ul class="sheet-worlds">
+      <li><strong>Better MC [BMC5] v53</strong> &middot; NeoForge 1.21.1 &middot; 2/20 online</li>
+      <li><strong>Vanilla Paper</strong> &middot; No mods needed &middot; 1/20 online</li>
+      <li><strong>Backups</strong> &middot; Nightly at 04:15 (last OK Dec 26)</li>
+    </ul>
+    <a class="owner-pill" href="/#/minecraft" style="width: 100%; justify-content: center;">Open Full Minecraft Page</a>
+  </dialog>
+
+  <script>
+    const segs = document.querySelectorAll('.seg-btn');
+    const rows = document.querySelectorAll('.app-row');
+    segs.forEach((b) => b.addEventListener('click', () => {
+      segs.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const f = b.dataset.filter;
+      rows.forEach((r) => { r.hidden = f !== 'all' && r.dataset.cat !== f; });
+    }));
+    document.getElementById('specs-switch').addEventListener('change', (e) => {
+      document.body.classList.toggle('hide-specs', !e.target.checked);
+    });
+    const sheet = document.getElementById('mc-sheet');
+    document.getElementById('open-mc-sheet').addEventListener('click', () => sheet.showModal());
+    document.getElementById('close-mc-sheet').addEventListener('click', () => sheet.close());
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+    const copyBtn = document.getElementById('copy-mc');
+    copyBtn.addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText('mc.avrahamarazi.com').catch(() => {});
+      copyBtn.textContent = 'Copied';
+      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
+    });
+  </script>
+</body>
+</html>

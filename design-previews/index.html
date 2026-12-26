@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homelab Redesign — 5 Design Previews</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f8f8f6;
+      --surface: #ffffff;
+      --ink: #161614;
+      --muted: #5c5b56;
+      --line: rgba(22, 22, 20, 0.12);
+      --accent: #161614;
+      --s-1: 4px;
+      --s-2: 8px;
+      --s-3: 12px;
+      --s-4: 16px;
+      --s-5: 24px;
+      --s-6: 32px;
+      --s-7: 48px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: var(--s-6) var(--s-4) var(--s-7);
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--s-2);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      margin-bottom: var(--s-5);
+    }
+    h1 {
+      margin: 0 0 var(--s-2);
+      font-size: clamp(24px, 5vw, 32px);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+    .lede {
+      margin: 0 0 var(--s-6);
+      color: var(--muted);
+      max-width: 56ch;
+    }
+    .list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--line);
+    }
+    .item {
+      border-bottom: 1px solid var(--line);
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 36px 1fr auto;
+      gap: var(--s-3);
+      align-items: baseline;
+      padding: var(--s-4) var(--s-2);
+      margin: 0 calc(var(--s-2) * -1);
+      color: inherit;
+      text-decoration: none;
+      border-radius: 8px;
+      min-height: 44px;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 140ms ease, transform 100ms ease;
+    }
+    .row:hover { background: rgba(22, 22, 20, 0.045); }
+    .row:active { background: rgba(22, 22, 20, 0.08); transform: scale(0.992); }
+    .row:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .num {
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+    .title {
+      display: block;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 2px;
+    }
+    .desc {
+      display: block;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .arrow {
+      color: var(--muted);
+      align-self: center;
+      flex-shrink: 0;
+    }
+    .meta {
+      margin-top: var(--s-6);
+      padding-top: var(--s-4);
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s-2) var(--s-5);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .row { transition: none; }
+      .row:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="4" rx="1"/>
+        <rect x="3" y="10" width="18" height="4" rx="1"/>
+        <rect x="3" y="16" width="18" height="4" rx="1"/>
+      </svg>
+      <span>avrahamarazi.com &middot; Redesign Step 1</span>
+    </div>
+
+    <h1>Five design directions</h1>
+    <p class="lede">Same real content across all five static previews so you can compare look, clarity, and mobile feel side by side.</p>
+
+    <ol class="list">
+      <li class="item">
+        <a class="row" href="./1-night-editorial/">
+          <span class="num">01</span>
+          <span>
+            <span class="title">Night editorial (gold)</span>
+            <span class="desc">Near-black ground, large cream serif display type, fine gold line-art tower with reflection, calm negative space.</span>
+          </span>
+          <svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </li>
+      <li class="item">
+        <a class="row" href="./2-app-cards/">
+          <span class="num">02</span>
+          <span>
+            <span class="title">App cards (light, iOS-like)</span>
+            <span class="desc">Native-feeling light interface with app icons, segmented control filter, grouped info rows, switch, and join sheet.</span>
+          </span>
+          <svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </li>
+      <li class="item">
+        <a class="row" href="./3-command-center/">
+          <span class="num">03</span>
+          <span>
+            <span class="title">Command center (Jarvis)</span>
+            <span class="desc">Dark instrument cockpit with animated HOMELAB ring core, Idle/Working states, sparkline vitals, and mono activity log.</span>
+          </span>
+          <svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </li>
+      <li class="item">
+        <a class="row" href="./4-blueprint-rack/">
+          <span class="num">04</span>
+          <span>
+            <span class="title">Blueprint / rack diagram</span>
+            <span class="desc">Off-white drafting paper with blue-ink linework, clickable 3-node SVG rack schematic, and callout spec boxes.</span>
+          </span>
+          <svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </li>
+      <li class="item">
+        <a class="row" href="./5-arcade-terminal/">
+          <span class="num">05</span>
+          <span>
+            <span class="title">Arcade / terminal hybrid</span>
+            <span class="desc">Warm amber phosphor look tied to Arcade 2077, typed whoami intro, and keyboard-navigable app menu.</span>
+          </span>
+          <svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+        </a>
+      </li>
+    </ol>
+
+    <footer class="meta">
+      <span>Prepared Dec 26</span>
+      <span>Static previews &middot; Sample live metrics</span>
+      <span>Mobile-first (393px) + Desktop (1280px)</span>
+    </footer>
+  </main>
+</body>
+</html>
