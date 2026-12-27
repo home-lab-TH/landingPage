@@ -1,0 +1,29 @@
+/* Jarvis page: dark full-bleed panel, own look (pink/violet orb on near-black). */
+.jv { background: radial-gradient(ellipse at 50% 20%, #1c1030 0%, #0a0a12 60%); color: #ece8f6; border-radius: 16px; padding: 24px; min-height: 80vh; }
+.jv-hero { position: relative; height: min(42vh, 380px); }
+.jv-orb { width: 100%; height: 100%; display: block; }
+.jv-name { position: absolute; inset: auto 0 8px; text-align: center; letter-spacing: 0.4em; font-weight: 700; }
+.jv-name small { display: block; letter-spacing: 0.1em; font-weight: 400; color: #b9a8d8; margin-top: 4px; }
+.jv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 16px; }
+.jv-tile { border: 1px solid #3a2a55; border-radius: 12px; padding: 14px; background: #120d1e; display: flex; flex-direction: column; gap: 4px; }
+.jv-tile strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+.jv-tile.bad { border-color: #e0567a; }
+.jv-label { font-size: 13px; color: #b9a8d8; text-transform: uppercase; letter-spacing: 0.08em; }
+.jv-sub { font-size: 13px; color: #a399b8; }
+.jv-h { margin: 24px 0 10px; font-size: 15px; color: #d7c8f2; letter-spacing: 0.06em; text-transform: uppercase; }
+.jv-skills { display: flex; flex-wrap: wrap; gap: 10px; }
+.jv-skill { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid #8a5cf6; background: #2a1748; color: #f3edff; font: inherit; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+.jv-skill:hover, .jv-skill:focus-visible { background: #3c2068; outline: 2px solid #c9a7ff; outline-offset: 2px; }
+.jv-skill.ghost { background: transparent; border-style: dashed; }
+.jv-note { color: #b9a8d8; font-size: 14px; margin: 10px 0 0; }
+.jv-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.jv-list button { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 14px; border-radius: 10px; border: 1px solid #2c2140; background: #120d1e; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.jv-st { font-size: 12px; padding: 2px 8px; border-radius: 8px; background: #2c2140; color: #d7c8f2; }
+.jv-st.done, .jv-st.review { background: #1d3a2a; color: #8fe3b0; }
+.jv-st.failed { background: #44162a; color: #ff9fb8; }
+.jv-answer { margin-top: 12px; border: 1px solid #3a2a55; border-radius: 12px; background: #0f0b18; }
+.jv-answer-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid #2c2140; }
+.jv-answer-head button { min-width: 36px; min-height: 36px; background: none; border: 0; color: inherit; font-size: 22px; cursor: pointer; }
+.jv-answer pre { margin: 0; padding: 14px; white-space: pre-wrap; font: 14px/1.5 ui-monospace, monospace; max-height: 50vh; overflow: auto; }
+.jv-foot { margin-top: 20px; font-size: 13px; color: #8d82a3; }
+@media (max-width: 700px) { .jv { padding: 14px; border-radius: 0; } .jv-tile strong { font-size: 22px; } }

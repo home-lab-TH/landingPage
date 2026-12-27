@@ -33,6 +33,7 @@ const Users = lazy(() => import('./pages/Users'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const Minecraft = lazy(() => import('./pages/Minecraft'));
 const Pve3 = lazy(() => import('./pages/Pve3'));
+const Jarvis = lazy(() => import('./pages/Jarvis'));
 
 type NavItem = [Page, string, string];
 type NavGroup = { label: string; items: NavItem[] };
@@ -41,7 +42,7 @@ type NavGroup = { label: string; items: NavItem[] };
 const NAV_GROUPS: NavGroup[] = [
   { label: 'Workspace', items: [['overview', 'Overview', 'grid'], ['pve3', 'PVE3 & Local', 'cube'], ['services', 'Services', 'server'], ['topology', 'Topology', 'map'], ['minecraft', 'Minecraft', 'gamepad']] },
   { label: 'Manage', items: [['sites', 'Sites', 'pulse'], ['provision', 'Create', 'plus'], ['notes', 'Notes', 'note']] },
-  { label: 'Operations', items: [['agents', 'Agents', 'bot'], ['logs', 'Logs', 'list'], ['updates', 'Updates', 'refresh'], ['users', 'Users', 'users']] },
+  { label: 'Operations', items: [['jarvis', 'Jarvis', 'bot'], ['agents', 'Agents', 'bot'], ['logs', 'Logs', 'list'], ['updates', 'Updates', 'refresh'], ['users', 'Users', 'users']] },
 ];
 const DOCK: NavItem[] = [['overview', 'Overview', 'grid'], ['services', 'Services', 'server'], ['agents', 'Agents', 'bot']];
 const PAGE_TITLE: Record<Page, [string, string]> = {
@@ -53,6 +54,7 @@ const PAGE_TITLE: Record<Page, [string, string]> = {
   sites: ['Manage', 'Sites'],
   provision: ['Manage', 'Create'],
   notes: ['Manage', 'Notes'],
+  jarvis: ['Operations', 'Jarvis'],
   agents: ['Operations', 'Agents'],
   logs: ['Operations', 'Logs'],
   updates: ['Operations', 'Updates'],
@@ -456,6 +458,7 @@ export function App() {
           {page === 'notes' && (pass && !allowed('manage_notes') ? <InsufficientPrivilege title="Notes" privilege="manage_notes" user={user} /> : <NotesPage query={q} pass={pass} onLogin={handleLogin} />)}
           {page === 'updates' && (!pass ? <Locked title="Updates" text="Sign in to check and install updates." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('run_updates') ? <InsufficientPrivilege title="Updates" privilege="run_updates" user={user} /> : <UpdatesPage pass={pass} />)}
           {page === 'logs' && (!pass ? <Locked title="Logs" text="Sign in to read the server's logs." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('view_logs') ? <InsufficientPrivilege title="Logs" privilege="view_logs" user={user} /> : <LogsPage pass={pass} initial={logKey} />)}
+          {page === 'jarvis' && (!pass ? <Locked title="Jarvis" text="Sign in to use Jarvis." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('view_agents') ? <InsufficientPrivilege title="Jarvis" privilege="view_agents" user={user} /> : <Jarvis pass={pass} />)}
           {page === 'agents' && (!pass ? <Locked title="Agents" text="Sign in to see the agents hub and hand out tasks." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('view_agents') ? <InsufficientPrivilege title="Agents" privilege="view_agents" user={user} /> : <Agents query={q} pass={pass} />)}
           {page === 'provision' && (pass && !allowed('create_vms') ? <InsufficientPrivilege title="Create" privilege="create_vms" user={user} /> : <Provision pass={pass} user={user} onLogin={handleLogin} />)}
           {page === 'users' && (!pass ? <Locked title="Users & Audit" text="Sign in with user management access to manage accounts and audit logs." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('manage_users') ? <InsufficientPrivilege title="Users & Audit" privilege="manage_users" user={user} /> : <Users currentUser={user} pass={pass} onRefreshAuth={refreshAuth} />)}

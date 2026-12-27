@@ -2189,6 +2189,23 @@ export function createApp(options = {}) {
     } catch (error) { return fail(response, error); }
   });
 
+  // Jarvis page tiles: counts-only JSON from homelab-status on CT 111 (backups, containers, Minecraft, TikTok queue).
+  const statusImpl = options.statusImpl || (async () => {
+    const url = process.env.JARVIS_STATUS_URL || 'http://10.0.0.152:7695/status.json';
+    const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw Object.assign(new Error(`homelab-status answered ${r.status}`), { status: 502 });
+    return r.json();
+  });
+  let jarvisCache = { at: 0, data: null };
+  app.get('/api/jarvis', requirePriv('view_agents'), async (_request, response) => {
+    if (jarvisCache.data && Date.now() - jarvisCache.at < 30000) return response.json(jarvisCache.data);
+    try {
+      const data = await statusImpl();
+      jarvisCache = { at: Date.now(), data };
+      return response.json(data);
+    } catch { return response.status(502).json({ message: 'Homelab status is not reachable right now.' }); }
+  });
+
   // Unmatched /api/* routes return JSON 404 instead of index.html
   app.use('/api', (_request, response) => {
     response.status(404).json({ message: 'Not found.', error: 'not found' });
