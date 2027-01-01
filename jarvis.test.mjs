@@ -35,3 +35,25 @@ test('/api/jarvis needs a login, returns homelab-status counts, 502 when unreach
     assert.equal(bad.status, 502);
   });
 });
+
+test('/api/jarvis/transcribe needs a login, passes audio to voice-api, rejects non-audio', async (t) => {
+  const prev = process.env.DASHBOARD_PASSWORD;
+  process.env.DASHBOARD_PASSWORD = PASS;
+  t.after(() => { if (prev === undefined) delete process.env.DASHBOARD_PASSWORD; else process.env.DASHBOARD_PASSWORD = prev; });
+  let seen = null;
+  const voiceImpl = async (buf, type) => { seen = { len: buf.length, type }; return { text: 'check the backups', language: 'en' }; };
+  await withServer({ voiceImpl }, async (base) => {
+    const audio = new Uint8Array([1, 2, 3, 4]);
+    assert.equal((await fetch(`${base}/api/jarvis/transcribe`, { method: 'POST', headers: { 'Content-Type': 'audio/webm' }, body: audio })).status, 401);
+    const ok = await fetch(`${base}/api/jarvis/transcribe`, { method: 'POST', headers: { 'Content-Type': 'audio/webm', 'x-dashboard-password': PASS }, body: audio });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { text: 'check the backups', language: 'en' });
+    assert.deepEqual(seen, { len: 4, type: 'audio/webm' });
+    const bad = await fetch(`${base}/api/jarvis/transcribe`, { method: 'POST', headers: { 'Content-Type': 'text/plain', 'x-dashboard-password': PASS }, body: 'hi' });
+    assert.equal(bad.status, 400);
+  });
+  await withServer({ voiceImpl: async () => { throw new Error('down'); } }, async (base) => {
+    const r = await fetch(`${base}/api/jarvis/transcribe`, { method: 'POST', headers: { 'Content-Type': 'audio/mp4', 'x-dashboard-password': PASS }, body: new Uint8Array([9]) });
+    assert.equal(r.status, 502);
+  });
+});

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authHeaders } from '../lib';
 import type { HubData, HubTask, HubTaskDetail } from '../lib';
+import { MicButton } from '../ui/MicButton';
 import '../styles/jarvis.css';
 
 // Jarvis: a voice-ready "agent OS" view. Tiles come from homelab-status (./api/jarvis), every skill
 // button queues a Mission Control task for claude-ops (tag "jarvis"), answers show below.
-// Voice (local whisper + Kokoro on pve3) is phase 2, not built yet.
+// Dictation: the mic turns speech into the Ask text (local whisper on CT 111). Spoken replies come later.
 
 type Status = {
   updated: string | null;
@@ -86,6 +87,7 @@ export default function Jarvis({ pass }: { pass: string }) {
   const [tasks, setTasks] = useState<HubTask[]>([]);
   const [open, setOpen] = useState<HubTaskDetail | null>(null);
   const [msg, setMsg] = useState('');
+  const [ask, setAsk] = useState('');
 
   const load = useCallback(async () => {
     try { setStatus(await call<Status>(pass, './api/jarvis')); setStatusErr(''); } catch (e) { setStatusErr((e as Error).message); }
@@ -102,6 +104,16 @@ export default function Jarvis({ pass }: { pass: string }) {
       await call(pass, './api/hub/tasks', { method: 'POST', body: JSON.stringify({ title: `Jarvis: ${s.label}`, description: s.prompt, model: s.model, tags: ['jarvis'], priority: 'medium' }) });
       setMsg(`“${s.label}” is queued; the answer appears below in about a minute.`);
       load();
+    } catch (e) { setMsg((e as Error).message); }
+  };
+  const sendAsk = async () => {
+    const text = ask.trim();
+    if (text.length < 3) { setMsg('Say or type a few words first.'); return; }
+    const title = `Jarvis: ${text.split(/\s+/).slice(0, 8).join(' ')}`.slice(0, 120);
+    setMsg('Sending…');
+    try {
+      await call(pass, './api/hub/tasks', { method: 'POST', body: JSON.stringify({ title, description: text, model: 'sonnet', tags: ['jarvis'], priority: 'medium' }) });
+      setAsk(''); setMsg('Queued; the answer appears below in about a minute.'); load();
     } catch (e) { setMsg((e as Error).message); }
   };
   const show = async (id: number) => {
@@ -136,6 +148,15 @@ export default function Jarvis({ pass }: { pass: string }) {
       </div>
       {statusErr && <p className="jv-note">{statusErr}</p>}
 
+      <h3 className="jv-h">Ask Jarvis</h3>
+      <div className="jv-ask">
+        <textarea value={ask} onChange={(e) => setAsk(e.target.value)} rows={2} maxLength={4000} placeholder="Tap the mic and talk, or type. Check the text, then send." aria-label="Ask Jarvis" />
+        <div className="jv-ask-bar">
+          <MicButton pass={pass} className="jv-mic" onText={(t) => setAsk((v) => (v ? `${v} ${t}` : t))} onError={setMsg} />
+          <button type="button" className="jv-skill" onClick={sendAsk}>Send</button>
+        </div>
+      </div>
+
       <h3 className="jv-h">Skills</h3>
       <div className="jv-skills">
         {SKILLS.map((s) => <button key={s.id} type="button" className="jv-skill" onClick={() => run(s)}>{s.label}</button>)}
@@ -159,7 +180,7 @@ export default function Jarvis({ pass }: { pass: string }) {
           <pre>{open.comments.length ? open.comments[open.comments.length - 1].body : 'No answer yet. Try again in a minute.'}</pre>
         </div>
       )}
-      <p className="jv-foot">Voice (hold to talk, local whisper + Kokoro on pve3) comes in phase 2. Terminal needs Tailscale on.</p>
+      <p className="jv-foot">Dictation runs on your own server (nothing leaves the homelab). Spoken replies come later. Terminal needs Tailscale on.</p>
     </section>
   );
 }
