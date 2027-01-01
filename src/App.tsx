@@ -293,6 +293,24 @@ export function App() {
     );
   }
 
+  if (page === 'login') {
+    return (
+      <Suspense fallback={<p className="muted loading">Loading…</p>}>
+        <LoginPage
+          user={user}
+          pass={pass}
+          authReady={authMeta.ready}
+          authError={authMeta.authError}
+          needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined}
+          allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined}
+          onLogin={handleLogin}
+          onLogout={handleLogout}
+          onRefreshAuth={refreshAuth}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <div className={`app-layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}>
       <div className="scanlines" aria-hidden="true" />
@@ -462,19 +480,6 @@ export function App() {
           {page === 'agents' && (!pass ? <Locked title="Agents" text="Sign in to see the agents hub and hand out tasks." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('view_agents') ? <InsufficientPrivilege title="Agents" privilege="view_agents" user={user} /> : <Agents query={q} pass={pass} />)}
           {page === 'provision' && (pass && !allowed('create_vms') ? <InsufficientPrivilege title="Create" privilege="create_vms" user={user} /> : <Provision pass={pass} user={user} onLogin={handleLogin} />)}
           {page === 'users' && (!pass ? <Locked title="Users & Audit" text="Sign in with user management access to manage accounts and audit logs." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('manage_users') ? <InsufficientPrivilege title="Users & Audit" privilege="manage_users" user={user} /> : <Users currentUser={user} pass={pass} onRefreshAuth={refreshAuth} />)}
-          {page === 'login' && (
-            <LoginPage
-              user={user}
-              pass={pass}
-              authReady={authMeta.ready}
-              authError={authMeta.authError}
-              needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined}
-              allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined}
-              onLogin={handleLogin}
-              onLogout={handleLogout}
-              onRefreshAuth={refreshAuth}
-            />
-          )}
         </Suspense>
       </main>
         <footer className="foot">
