@@ -70,6 +70,7 @@ code { background: var(--tile); border: 1px solid var(--line); border-radius: 4p
 .icon { width: 16px; height: 16px; flex: none; }
 .icon-xs { width: 13px; height: 13px; flex: none; }
 .muted, .dim { color: var(--dim); }
+.login-aside .login-play-note { font-size: 16px; }
 .bad { color: var(--crit); }
 .ok-text { color: var(--ok); }
 .hint { font-size: 12px; margin-top: 8px; }

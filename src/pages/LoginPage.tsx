@@ -348,7 +348,7 @@ export default function LoginPage({
                 <span>Time-limited, fully audited guest login. CT 102 stays protected.</span>
               </li>
             </ul>
-            <p className="muted">Just here to play? Arcade players sign in with a username and PIN.</p>
+            <p className="muted login-play-note">Just here to play? Arcade players sign in with a username and PIN.</p>
             <a className="btn" href="/game/"><Icon name="gamepad" />Launch Cyberpunk Game Hub</a>
           </aside>
         </div>
