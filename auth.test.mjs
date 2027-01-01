@@ -204,6 +204,8 @@ test('06. login rate limit blocks after 10 failures in 15 minutes with 429', asy
     body: { username: 'rateowner', password: 'OwnerSecret!99' },
   });
   assert.equal(locked.status, 429);
+  assert.equal(locked.data.code, 'locked');
+  assert.ok(locked.data.retryAfter > 800);
 
   // Another IP is unaffected
   const otherIp = await tApp.req('POST', '/api/auth/login', {
@@ -684,7 +686,7 @@ test('17. legacy main password compatibility and owner disabling allowLegacyPass
   assert.equal((await tApp.req('GET', '/api/notes', { headers: { 'x-dashboard-password': 'LegacyMasterPassword!77' } })).status, 401);
 });
 
-test('18. /api/health returns public disk summary without serials, full serials for view_private', async (t) => {
+test('18. /api/health returns only disk counts to the public, full disks for view_private', async (t) => {
   const prev = process.env.DASHBOARD_PASSWORD;
   delete process.env.DASHBOARD_PASSWORD;
   const tApp = await startTestApp({
@@ -708,11 +710,13 @@ test('18. /api/health returns public disk summary without serials, full serials 
 
   const anonHealth = await tApp.req('GET', '/api/health');
   assert.equal(anonHealth.status, 200);
-  assert.equal(anonHealth.data.disks[0].serial, undefined);
+  assert.deepEqual(anonHealth.data.disks, []);
+  assert.equal(anonHealth.data.disksOk, 1);
+  assert.equal(anonHealth.data.disksTotal, 1);
 
   const playerHealth = await tApp.req('GET', '/api/health', { cookie: player.cookie });
   assert.equal(playerHealth.status, 200);
-  assert.equal(playerHealth.data.disks[0].serial, undefined);
+  assert.deepEqual(playerHealth.data.disks, []);
 
   const ownerHealth = await tApp.req('GET', '/api/health', { cookie: owner.cookie });
   assert.equal(ownerHealth.status, 200);

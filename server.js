@@ -2,6 +2,7 @@ import express from 'express';
 import https from 'node:https';
 import net from 'node:net';
 import path from 'node:path';
+import { publicStats, publicServices, publicUptime, publicNodes, publicMinecraft, publicPve3, publicHealth } from './public-view.js';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
@@ -168,6 +169,8 @@ export function createApp(options = {}) {
   const runBg = options.backgroundJobs === true;
 
   app.use(express.json({ limit: '256kb' }));
+  // answers depend on who is signed in, so no cache may keep them
+  app.use('/api', (_request, response, next) => { response.setHeader('Cache-Control', 'no-store'); next(); });
 
   const statsConfigured = () => pveIsInjected || Boolean(
     baseUrl()
@@ -296,7 +299,7 @@ export function createApp(options = {}) {
         return { actor: null, hadToken: true, tokenSource: source, authStatus: 403, authError: 'Account is disabled.', blockedUser: user };
       }
       if (isUserExpired(user)) {
-        return { actor: null, hadToken: true, tokenSource: source, authStatus: 401, authError: 'Guest account has expired.', blockedUser: user };
+        return { actor: null, hadToken: true, tokenSource: source, authStatus: 401, authError: 'Guest account has expired.', authCode: 'guest_expired', blockedUser: user };
       }
       return { actor: toActor(user), session, user, hadToken: true, tokenSource: source };
     }
@@ -356,6 +359,12 @@ export function createApp(options = {}) {
     return next();
   };
 
+  // Send the full data to people who may see it, the filtered view to everyone else.
+  const sendView = async (request, response, data, toPublic) => {
+    const { actor } = await resolveActor(request);
+    return response.json(actor && hasPrivilege(actor, 'view_private') ? data : toPublic(data));
+  };
+
   const audit = (request, action, target = '', status = 'ok', details = {}, extra = {}) =>
     store.writeAudit({
       actor: request.actor || extra.actor || null,
@@ -395,7 +404,7 @@ export function createApp(options = {}) {
       needsBootstrap,
       allowLegacyPassword: settings.allowLegacyPassword,
       user: null,
-      ...(res.hadToken && res.authError ? { message: res.authError, error: res.authError } : {}),
+      ...(res.hadToken && res.authError ? { message: res.authError, error: res.authError, ...(res.authCode ? { code: res.authCode } : {}) } : {}),
     });
   });
 
@@ -463,7 +472,7 @@ export function createApp(options = {}) {
         status: 'denied',
         details: { reason: 'rate_limited', retryAfterSec: lockSec },
       }).catch(() => {});
-      return response.status(429).json({ message: `Too many failed login attempts. Try again in ${Math.ceil(lockSec / 60)} min.` });
+      return response.set('Retry-After', String(lockSec)).status(429).json({ message: `Too many failed login attempts. Try again in ${Math.ceil(lockSec / 60)} min.`, code: 'locked', retryAfter: lockSec });
     }
 
     const secret = body.password ?? body.pin;
@@ -479,7 +488,7 @@ export function createApp(options = {}) {
         details: { attemptsInWindow: rec.count },
       }).catch(() => {});
       if (rec.until > Date.now()) {
-        return response.status(429).json({ message: 'Too many failed login attempts. Locked for 15 minutes.' });
+        return response.set('Retry-After', String(loginLockSeconds(ip))).status(429).json({ message: 'Too many failed login attempts. Locked for 15 minutes.', code: 'locked', retryAfter: loginLockSeconds(ip) });
       }
       return response.status(401).json({ message: 'Invalid username or password.' });
     }
@@ -505,7 +514,7 @@ export function createApp(options = {}) {
         status: 'denied',
         details: { reason: 'expired' },
       }).catch(() => {});
-      return response.status(401).json({ message: 'Guest account has expired.' });
+      return response.status(401).json({ message: 'Guest account has expired.', code: 'guest_expired' });
     }
 
     clearLoginFails(ip);
@@ -1137,9 +1146,9 @@ export function createApp(options = {}) {
 
   // ---------- /api/stats: host, containers, storage (cached 5 s) ----------
   let statsCache = { at: 0, data: null };
-  app.get('/api/stats', async (_request, response) => {
+  app.get('/api/stats', async (request, response) => {
     if (!statsConfigured()) return response.status(503).json({ configured: false, message: 'Set PROXMOX_URL, PROXMOX_NODE and a read token (PROXMOX_READ_TOKEN_ID / PROXMOX_READ_TOKEN_SECRET) in .env.' });
-    if (Date.now() - statsCache.at < 5000 && statsCache.data) return response.json(statsCache.data);
+    if (Date.now() - statsCache.at < 5000 && statsCache.data) return sendView(request, response, statsCache.data, publicStats);
     const nodeName = node();
     try {
       const [status, lxc, qemu, storage] = await Promise.all([
@@ -1169,7 +1178,7 @@ export function createApp(options = {}) {
         at: new Date().toISOString(),
       };
       statsCache = { at: Date.now(), data };
-      return response.json(data);
+      return await sendView(request, response, data, publicStats);
     } catch (error) {
       return response.status(502).json({ configured: true, message: error instanceof Error ? error.message : 'Could not reach Proxmox.' });
     }
@@ -1213,9 +1222,9 @@ export function createApp(options = {}) {
     return siteCache.data;
   };
 
-  app.get('/api/services', async (_request, response) => {
-    if (Date.now() - siteCache.at < 30000 && siteCache.data) return response.json(siteCache.data);
-    return response.json(await probeAll());
+  app.get('/api/services', async (request, response) => {
+    if (Date.now() - siteCache.at < 30000 && siteCache.data) return sendView(request, response, siteCache.data, publicServices);
+    return sendView(request, response, await probeAll(), publicServices);
   });
 
   // ---------- /api/minecraft: live Server List Ping of CT 200 (cached 10 s, public, no secrets) ----------
@@ -1582,17 +1591,17 @@ export function createApp(options = {}) {
   const minecraftStatus = cachedProbe(10000, probeMinecraft);
   const nodesStatus = cachedProbe(15000, probeNodes);
   const pve3Status = cachedProbe(15000, probePve3);
-  app.get('/api/minecraft', async (_request, response) => {
-    try { return response.json(await minecraftStatus()); } catch { return response.status(502).json({ message: 'Minecraft probe failed.' }); }
+  app.get('/api/minecraft', async (request, response) => {
+    try { return await sendView(request, response, await minecraftStatus(), publicMinecraft); } catch { return response.status(502).json({ message: 'Minecraft probe failed.' }); }
   });
-  app.get('/api/nodes', async (_request, response) => {
-    try { return response.json(await nodesStatus()); } catch { return response.status(502).json({ message: 'Node probe failed.' }); }
+  app.get('/api/nodes', async (request, response) => {
+    try { return await sendView(request, response, await nodesStatus(), publicNodes); } catch { return response.status(502).json({ message: 'Node probe failed.' }); }
   });
-  app.get('/api/pve3', async (_request, response) => {
-    try { return response.json(await pve3Status()); } catch { return response.status(502).json({ message: 'PVE3 probe failed.' }); }
+  app.get('/api/pve3', async (request, response) => {
+    try { return await sendView(request, response, await pve3Status(), publicPve3); } catch { return response.status(502).json({ message: 'PVE3 probe failed.' }); }
   });
 
-  app.get('/api/uptime', (request, response) => {
+  app.get('/api/uptime', async (request, response) => {
     const hours = Math.max(1, Math.min(168, Number(request.query.hours) || 24));
     const since = Date.now() - hours * 3600000;
     const out = {};
@@ -1602,7 +1611,7 @@ export function createApp(options = {}) {
       const ok = recent.reduce((a, b) => a + b.ok, 0);
       out[id] = { pct: n ? Math.round((ok / n) * 10000) / 100 : null, ms: ok ? Math.round(recent.reduce((a, b) => a + b.ms, 0) / ok) : null, buckets: recent.map((b) => [b.t, b.n ? b.ok / b.n : null, b.ok ? Math.round(b.ms / b.ok) : null]) };
     }
-    response.json({ hours, sites: out });
+    return sendView(request, response, { hours, sites: out }, publicUptime);
   });
 
   // ---------- graphs: Proxmox keeps CPU, memory, network and disk history (RRD) ----------
@@ -1627,7 +1636,7 @@ export function createApp(options = {}) {
       })) });
     } catch (error) { return response.status(502).json({ message: error.message }); }
   });
-  app.get('/api/history/guest/:id', async (request, response) => {
+  app.get('/api/history/guest/:id', requirePriv('view_private'), async (request, response) => {
     if (!statsConfigured()) return response.status(503).json({ message: 'Proxmox is not configured.' });
     const id = Number(request.params.id);
     const tf = TIMEFRAMES[request.query.range] || 'day';
@@ -1686,7 +1695,9 @@ export function createApp(options = {}) {
       status: 'failed',
       details: { locked: status === 429 },
     }).catch(() => {});
-    return response.status(status).json({ message: lockMessage(request) });
+    const wait = lockedOut(request);
+    if (wait) response.set('Retry-After', String(wait));
+    return response.status(status).json({ message: lockMessage(request), ...(wait ? { code: 'locked', retryAfter: wait } : {}) });
   });
 
   // LXC: created from an OS template (PROXMOX_LXC_OSTEMPLATE, e.g. local:vztmpl/debian-13-standard_..._amd64.tar.zst).
@@ -1801,6 +1812,9 @@ export function createApp(options = {}) {
 
   // ---------- sites: proxy routes + WordPress sites (via the two LAN agents) ----------
   const fail = (response, error) => response.status(error.status && error.status < 600 ? (error.status === 401 ? 502 : error.status) : 502).json({ message: error.message || 'Agent not reachable.' });
+
+  // The private part of services.json (addresses, admin links, friends' apps), which the browser bundle leaves out.
+  app.get('/api/registry', requirePriv('view_private'), (_request, response) => response.json(services));
 
   // Public: which extra sites exist (no internal addresses).
   app.get('/api/routes', async (_request, response) => {
@@ -2064,13 +2078,7 @@ export function createApp(options = {}) {
   app.get('/api/health', async (request, response) => {
     if (!hostConfigured()) return response.status(503).json({ message: 'The host agent is not installed.' });
     try {
-      const [h, resolved] = await Promise.all([
-        hostAgent('GET', '/health', undefined, 60000),
-        resolveActor(request),
-      ]);
-      if (resolved.actor && hasPrivilege(resolved.actor, 'view_private')) return response.json(h);
-      // visitors who lack view_private see the readings, not the disk serial details
-      return response.json({ ...h, disks: (h.disks || []).map(({ dev, model, size_gb, passed, temp, ssd, state, wear }) => ({ dev, model, size_gb, passed, temp, ssd, state, wear })) });
+      return await sendView(request, response, await hostAgent('GET', '/health', undefined, 60000), publicHealth);
     } catch (error) { return fail(response, error); }
   });
   app.get('/api/updates', requirePriv('run_updates'), async (_request, response) => {

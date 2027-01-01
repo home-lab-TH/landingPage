@@ -253,10 +253,10 @@ export default function Sites({ query, routes, sites, pass, user = null, onLogin
       {pass && <History pass={pass} />}
       {pass && (
         <details className="panel more">
-          <summary>Publish an app that already runs <Help title="Publish an app">For an app that already runs somewhere on your network: gives it a public address /name/. Enter where it runs on the LAN, like http://10.0.0.225:8080/.</Help></summary>
+          <summary>Publish an app that already runs <Help title="Publish an app">For an app that already runs somewhere on your network: gives it a public address /name/. Enter where it runs on the LAN, like http://10.0.0.50:8080/.</Help></summary>
           <form className="form" onSubmit={newRoute}>
             <label>Name (becomes /name/)<input required pattern="[a-z0-9][a-z0-9-]{0,39}" value={rName} onChange={(e) => setRName(e.target.value.toLowerCase())} placeholder="e.g. notes" /></label>
-            <label>App address on the LAN<input required value={rTarget} onChange={(e) => setRTarget(e.target.value)} placeholder="http://10.0.0.225:8080/" /></label>
+            <label>App address on the LAN<input required value={rTarget} onChange={(e) => setRTarget(e.target.value)} placeholder="http://10.0.0.50:8080/" /></label>
             <button className="primary" disabled={!!busy} type="submit"><Icon name="plus" />{busy === 'route' ? 'Adding…' : 'Add route'}</button>
           </form>
         </details>

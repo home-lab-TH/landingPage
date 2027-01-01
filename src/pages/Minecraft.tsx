@@ -46,8 +46,6 @@ interface HomelabNode {
 interface NodesData { updatedAt: string; nodes: HomelabNode[] }
 
 const PRIMARY_ADDRESS = 'mc2.avrahamarazi.com';
-const CRAFTY_PUBLIC = 'https://crafty.avrahamarazi.com';
-const CRAFTY_FUNNEL_FALLBACK = 'https://central-proxy.bluebuck-tailor.ts.net:8443';
 
 const fmtMs = (ms: number | null | undefined) => (ms == null ? '–' : `${Math.round(ms)} ms`);
 const pingClass = (ms: number | null | undefined) => (ms == null ? '' : ms < 60 ? 'good' : ms < 150 ? 'fair' : 'slow');
@@ -141,7 +139,7 @@ export default function Minecraft({ query = '' }: { query?: string }) {
   const up = servers.filter((s) => s.online).length;
   const players = servers.reduce((n, s) => n + (s.online ? s.players?.online ?? 0 : 0), 0);
   const host = data?.host;
-  const funnel = host?.craftyUrls?.find((u) => u.includes(':8443')) ?? CRAFTY_FUNNEL_FALLBACK;
+  const craftyUrl = host?.craftyUrls?.[0]; // only sent to people who are signed in
   const nodes = nodesData?.nodes ?? [];
 
   const headline = !data
@@ -170,8 +168,7 @@ export default function Minecraft({ query = '' }: { query?: string }) {
           </p>
           {error && !data && <p className="mc-error"><Icon name="alert" className="icon-xs" />{error.message}</p>}
           <div className="mc-actions">
-            <a className="btn solid" href={funnel} target="_blank" rel="noreferrer"><Icon name="terminal" />Open Crafty Controller <span className="mc-tag">:8443</span></a>
-            <a className="btn" href={CRAFTY_PUBLIC} target="_blank" rel="noreferrer"><Icon name="external" />Open Crafty</a>
+            {craftyUrl && <a className="btn solid" href={craftyUrl} target="_blank" rel="noreferrer"><Icon name="terminal" />Open Crafty Controller</a>}
             <CopyButton text={PRIMARY_ADDRESS} label={`Copy ${PRIMARY_ADDRESS}`} />
           </div>
         </div>
@@ -199,10 +196,10 @@ export default function Minecraft({ query = '' }: { query?: string }) {
           </div>
           <dl className="mc-facts">
             <dt>Container</dt><dd className="mono">CT {host?.ct ?? 200} · {host?.ctName ?? 'minecraft'}</dd>
-            <dt>Address</dt><dd className="mono">{host?.ip ?? '10.0.0.160'}</dd>
+            {host?.ip && <><dt>Address</dt><dd className="mono">{host.ip}</dd></>}
             <dt>Proxmox node</dt><dd className="mono">{host?.node ?? 'pve2'}{host?.nodeIp ? ` · ${host.nodeIp}` : ''}</dd>
-            <dt>Crafty latency</dt><dd className={`mono mc-ping ${pingClass(host?.craftyMs)}`}>{fmtMs(host?.craftyMs)}</dd>
-            <dt>Backups</dt><dd>{host?.backupSchedule ?? 'Nightly 04:15 → server:/mnt/backup2/minecraft'}</dd>
+            {host?.craftyMs != null && <><dt>Crafty latency</dt><dd className={`mono mc-ping ${pingClass(host.craftyMs)}`}>{fmtMs(host.craftyMs)}</dd></>}
+            {host?.backupSchedule && <><dt>Backups</dt><dd>{host.backupSchedule}</dd></>}
           </dl>
           {host?.craftyUrls && host.craftyUrls.length > 0 && (
             <div className="mc-links">
@@ -225,10 +222,10 @@ export default function Minecraft({ query = '' }: { query?: string }) {
                 <Dot state={n.online ? 'up' : 'down'} />
                 <div className="mc-node-main">
                   <div className="mc-node-name">
-                    <a href={n.url} target="_blank" rel="noreferrer">{n.name}</a>
+                    {n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.name}</a> : <span>{n.name}</span>}
                     <span className="mc-node-role">{n.role}</span>
                   </div>
-                  <div className="mc-node-meta mono">{n.ip}:{n.port} · {n.specs}</div>
+                  <div className="mc-node-meta mono">{n.ip ? `${n.ip}:${n.port} · ` : ''}{n.specs}</div>
                 </div>
                 <span className={`mc-ping mono ${pingClass(n.ms)}`}>{n.online ? fmtMs(n.ms) : 'down'}</span>
               </li>
