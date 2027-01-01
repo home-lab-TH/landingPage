@@ -772,3 +772,9 @@ details.more[open] summary { margin-bottom: 14px; }
 .aw-page .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 18px; }
 @media (max-width: 960px) { .aw-page .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 } /* end @layer base */
+
+/* Dictation mic (src/ui/MicButton.tsx): used in the Agents composer and on the Jarvis page. */
+.mic-btn { min-width: 44px; min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; font-variant-numeric: tabular-nums; }
+.mic-btn.rec { background: #b3203f; border-color: #b3203f; color: #fff; }
+.mic-btn.busy { opacity: 0.7; cursor: progress; }
+.mic-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

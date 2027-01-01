@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent } from 'react';
 import { Icon, authHeaders } from '../lib';
 import type { HubAgent, HubData, HubEvent, HubTask, HubTaskDetail } from '../lib';
 import { Help } from '../ui/Help';
+import { MicButton } from '../ui/MicButton';
 
 // The agents hub (Mission Control on CT 111), read through this dashboard's ./api/hub proxy.
 // The hub's API key stays on the server; the browser only ever sees these trimmed fields.
@@ -154,6 +155,7 @@ function Composer({ pass, agents, onCreated, starters, focusKey }: {
               <option value="low">low</option><option value="medium">medium</option>
               <option value="high">high</option><option value="critical">critical</option>
             </select>
+            <MicButton pass={pass} onText={(t) => { setText((v) => (v ? `${v} ${t}` : t)); box.current?.focus(); }} onError={(m) => setMsg({ ok: false, text: m })} />
             <button type="button" className={`aw-mini ${ownTitle ? 'on' : ''}`} onClick={() => setOwnTitle((v) => !v)} title="Write a separate title">Title</button>
             <button type="submit" className="aw-run" disabled={!canSend}>{sending ? 'Sending…' : 'Run ↵'}</button>
           </div>

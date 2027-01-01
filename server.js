@@ -2206,6 +2206,27 @@ export function createApp(options = {}) {
     } catch { return response.status(502).json({ message: 'Homelab status is not reachable right now.' }); }
   });
 
+  // Mic buttons: raw recording -> local whisper on CT 111 (voice-api) -> {text}. Nothing is stored.
+  const voiceImpl = options.voiceImpl || (async (buf, type) => {
+    const url = process.env.JARVIS_VOICE_URL || 'http://10.0.0.152:7696/transcribe';
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': type }, body: buf, signal: AbortSignal.timeout(90000) });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(b.message || `voice-api answered ${r.status}`), { status: r.status });
+    return b;
+  });
+  app.post('/api/jarvis/transcribe', requirePriv('view_agents'), express.raw({ type: () => true, limit: '8mb' }), async (request, response) => {
+    const type = String(request.headers['content-type'] || '');
+    if (!Buffer.isBuffer(request.body) || !request.body.length) return response.status(400).json({ message: 'No recording received.' });
+    if (!/^(audio|video)\//.test(type)) return response.status(400).json({ message: 'That is not an audio recording.' });
+    try {
+      const out = await voiceImpl(request.body, type);
+      return response.json({ text: String(out.text || ''), language: out.language || null });
+    } catch (error) {
+      const code = error.status === 422 || error.status === 413 || error.status === 400 ? error.status : 502;
+      return response.status(code).json({ message: code === 502 ? 'Speech-to-text is not reachable right now.' : error.message });
+    }
+  });
+
   // Unmatched /api/* routes return JSON 404 instead of index.html
   app.use('/api', (_request, response) => {
     response.status(404).json({ message: 'Not found.', error: 'not found' });
