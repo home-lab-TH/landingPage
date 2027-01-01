@@ -36,7 +36,11 @@
 .v3 .v3-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--v3-muted); }
 
 /* Constellation: sparse, wide, behind everything, visible at once */
-.v3-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.v3-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  /* clean ground behind the heading and card column; the constellation shows at both sides */
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(50% - 360px), rgba(0,0,0,.07) calc(50% - 300px), rgba(0,0,0,.07) calc(50% + 300px), #000 calc(50% + 360px), #000 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(50% - 360px), rgba(0,0,0,.07) calc(50% - 300px), rgba(0,0,0,.07) calc(50% + 300px), #000 calc(50% + 360px), #000 100%); }
+@media (max-width: 880px) { .v3-sky { -webkit-mask-image: none; mask-image: none; opacity: .3; } }
 .v3-sky svg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); transition: transform .2s linear; will-change: transform; }
 .v3-sky .pts { animation: v3-drift 26s ease-in-out infinite alternate; }
 .v3-sky .lines { animation: v3-drift 34s ease-in-out infinite alternate-reverse; }
@@ -61,16 +65,17 @@
 .v3 .v3-pill.block { width: 100%; }
 
 /* Hero */
-.v3-hero { padding: 64px 28px 28px; }
-.v3-hero-inner { max-width: 1100px; margin: 0 auto; }
-.v3-hero h1 { font-size: clamp(38px, 6vw, 60px); line-height: 1.06; margin: 12px 0 14px; max-width: 16ch; }
-.v3-hero p.lede { color: var(--v3-muted); max-width: 560px; }
+/* One column for heading and every card: same width, same left edge */
+.v3 { --v3-col: 520px; }
+.v3-hero { padding: 36px 28px 16px; }
+.v3-hero-inner { max-width: var(--v3-col); margin: 0 auto; text-align: left; }
+.v3-hero h1 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; margin: 8px 0 8px; }
+.v3-hero p.lede { color: var(--v3-muted); }
 
 /* Main column */
-.v3-main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 12px 28px 48px; }
-.v3-stack { display: grid; gap: 18px; justify-items: center; }
-.v3-card { width: 100%; max-width: 460px; background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 16px; padding: 26px; }
-.v3-card.wide { max-width: 720px; }
+.v3-main { flex: 1; width: 100%; max-width: calc(var(--v3-col) + 56px); margin: 0 auto; padding: 8px 28px 48px; }
+.v3-stack { display: grid; gap: 18px; justify-items: stretch; }
+.v3-card { width: 100%; background: var(--v3-card); border: 1px solid var(--v3-line); border-radius: 16px; padding: 26px; }
 .v3-card h2 { font-size: 24px; margin-bottom: 6px; }
 .v3-card .sub { color: var(--v3-muted); font-size: 15px; margin-bottom: 8px; }
 
@@ -133,14 +138,17 @@
 
 /* Footer + phone nav */
 .v3-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 16px 28px; border-top: 1px solid var(--v3-line); color: var(--v3-muted); font-size: 13px; background: var(--v3-bg); }
-.v3-foot button { min-height: 44px; padding: 0 14px; background: transparent; border: 1px solid var(--v3-line-2); border-radius: 999px; color: var(--v3-ink); font: 500 13px Rubik, sans-serif; cursor: pointer; }
-.v3-foot button[disabled] { opacity: .6; cursor: not-allowed; }
+.v3-foot .v3-quiet { min-height: 44px; padding: 0 8px; background: transparent; border: 0; color: var(--v3-muted); font: 400 12px Rubik, 'Noto Sans Hebrew', sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.v3-foot .v3-quiet:hover { color: var(--v3-ink); }
+.v3-foot .v3-quiet[disabled] { opacity: .7; cursor: not-allowed; text-decoration: none; }
 .v3-bottomnav { display: none; }
 
 @media (max-width: 720px) {
   .v3-links { display: none; }
   .v3-nav { padding: 6px 16px; }
-  .v3-hero { padding: 40px 20px 16px; }
+  .v3-hero { padding: 20px 16px 8px; }
+  .v3-hero h1 { font-size: 26px; margin: 4px 0 4px; }
+  .v3-hero .v3-eyebrow { font-size: 11px; }
   .v3-main { padding: 8px 16px 32px; }
   .v3-card { padding: 20px; }
   .v3-row2 { grid-template-columns: 1fr; }

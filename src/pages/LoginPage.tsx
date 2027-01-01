@@ -7,7 +7,6 @@ import {
   PRIVILEGE_META,
   ROLE_META,
   authHeaders,
-  formatCountdown,
   formatDateTime,
   hasPriv,
   savePass,
@@ -256,8 +255,14 @@ export default function LoginPage({
   const isPlayer = user?.role === 'player';
   const lockLeft = lock ? Math.max(0, Math.ceil((lock.until - now) / 1000)) : 0;
   const locked = Boolean(lock) && lockLeft > 0;
-  const guestExpiry = user?.role === 'recruiter_guest' && user.expiresAt ? formatCountdown(user.expiresAt, now) : null;
-  const guestExpired = Boolean(guestExpiry?.expired);
+  // Guest clock is display only. Show it only for a sane remaining time; a missing, unreadable or absurd
+  // end date (over ~400 days) gets a plain line instead of a made-up number.
+  const isGuest = user?.role === 'recruiter_guest';
+  const guestLeftMs = isGuest && user?.expiresAt ? new Date(user.expiresAt).getTime() - now : NaN;
+  const guestKnown = Number.isFinite(guestLeftMs);
+  const guestExpired = guestKnown && guestLeftMs <= 0;
+  const guestShowClock = guestKnown && guestLeftMs > 0 && guestLeftMs <= 400 * 86400000;
+  const guestPlain = isGuest && !guestShowClock && !guestExpired;
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -566,12 +571,15 @@ export default function LoginPage({
         </div>
         {roleInfo && <p className="v3-muted" style={{ marginTop: 10 }}>{roleInfo.desc}</p>}
 
-        {guestExpiry && !guestExpired && (
+        {guestShowClock && (
           <div className="v3-msg ok" role="status">
             Guest access ends in
-            <span className={`v3-clock${guestExpiry.urgent ? ' amber' : ''}`} role="timer" aria-label="Guest access time left">{clock(Math.max(0, Math.floor((new Date(user.expiresAt ?? '').getTime() - now) / 1000)))}</span>
-            <span className="v3-hint">Ends {formatDateTime(user.expiresAt)}. The server enforces this; the clock is a display.</span>
+            <span className={`v3-clock${guestLeftMs < 2 * 3600000 ? ' amber' : ''}`} role="timer" aria-label="Guest access time left">{clock(guestLeftMs / 1000)}</span>
+            <span className="v3-hint">Ends {formatDateTime(user?.expiresAt)}. The server enforces this; the clock is a display.</span>
           </div>
+        )}
+        {guestPlain && (
+          <div className="v3-msg info" role="status">Time-limited access. The server decides when it ends.</div>
         )}
         {guestExpired && (
           <div className="v3-msg err" role="alert"><b>Guest access expired.</b> Ask Avraham for a new invite, or sign in with your own account.</div>
@@ -670,9 +678,10 @@ export default function LoginPage({
           <a href="#/">Home</a>
           <a href="#/services">Status</a>
           <a href="/game/">Play</a>
-          <a href="#/login" aria-current="page">Owner</a>
+          <a href="#/login">Owner</a>
+          {!user && <a href="#/login" aria-current="page">Sign in</a>}
         </nav>
-        <a className="v3-pill ghost small" href="#/login" aria-current="page">{user ? 'Account' : 'Sign in'}</a>
+        {user && <a className="v3-pill ghost small" href="#/login" aria-current="page">Account</a>}
       </header>
 
       <div className="v3-hero">
@@ -689,7 +698,7 @@ export default function LoginPage({
 
       <footer className="v3-foot">
         <span>Served from my homelab</span>
-        <button type="button" aria-pressed={paused || reduced} disabled={reduced} onClick={() => setPaused((p) => !p)}>
+        <button type="button" className="v3-quiet" aria-pressed={paused || reduced} disabled={reduced} onClick={() => setPaused((p) => !p)}>
           {reduced ? 'Motion off (system setting)' : paused ? 'Resume background motion' : 'Pause background motion'}
         </button>
       </footer>
