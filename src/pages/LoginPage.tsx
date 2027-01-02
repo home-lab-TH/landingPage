@@ -678,10 +678,13 @@ export default function LoginPage({
           <a href="#/">Home</a>
           <a href="#/services">Status</a>
           <a href="/game/">Play</a>
+          <a href="#/apps">Apps</a>
+          <a href="#/about">About</a>
           <a href="#/login">Owner</a>
-          {!user && <a href="#/login" aria-current="page">Sign in</a>}
         </nav>
-        {user && <a className="v3-pill ghost small" href="#/login" aria-current="page">Account</a>}
+        {user
+          ? <a className="v3-pill ghost small" href="#/login" aria-current="page">Account</a>
+          : <a className="v3-pill small" href="#/login" aria-current="page">Sign in</a>}
       </header>
 
       <div className="v3-hero">
@@ -707,6 +710,7 @@ export default function LoginPage({
         <a href="#/">Home</a>
         <a href="#/services">Status</a>
         <a href="/game/">Play</a>
+        <a href="#/apps">Apps</a>
         <a href="#/login" aria-current="page">{user ? 'Account' : 'Sign in'}</a>
       </nav>
     </div>
