@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dot, Icon, copyText, matches, usePoll } from '../lib';
+import { SkyHero } from '../ui/PublicShell';
 import '../styles/minecraft.css';
 
 // ---- local API contracts (mirrors ./api/minecraft and ./api/nodes) ----
@@ -50,8 +51,8 @@ const PRIMARY_ADDRESS = 'mc2.avrahamarazi.com';
 const fmtMs = (ms: number | null | undefined) => (ms == null ? '–' : `${Math.round(ms)} ms`);
 const pingClass = (ms: number | null | undefined) => (ms == null ? '' : ms < 60 ? 'good' : ms < 150 ? 'fair' : 'slow');
 
-/** Copy button with a short-lived "Copied!" state. */
-function CopyButton({ text, label = 'Copy Address', className = 'btn' }: { text: string; label?: string; className?: string }) {
+/** Copy button with a short-lived "Copied!" state. `legacy` keeps the dashboard's own button look for signed-in users. */
+function CopyButton({ text, label = 'Copy Address', solid = false, legacy }: { text: string; label?: string; solid?: boolean; legacy: boolean }) {
   const [state, setState] = useState<'idle' | 'ok' | 'fail'>('idle');
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -62,14 +63,14 @@ function CopyButton({ text, label = 'Copy Address', className = 'btn' }: { text:
     timer.current = window.setTimeout(() => setState('idle'), 1800);
   };
   return (
-    <button type="button" className={`${className} mc-copy ${state === 'ok' ? 'copied' : ''}`} onClick={() => void onClick()} aria-live="polite">
+    <button type="button" className={`${legacy ? 'btn' : ''} mc-btn ${solid ? 'solid' : ''} mc-copy ${state === 'ok' ? 'copied' : ''}`} onClick={() => void onClick()} aria-live="polite">
       <Icon name={state === 'ok' ? 'check' : 'copy'} />
       {state === 'ok' ? 'Copied!' : state === 'fail' ? 'Copy failed' : label}
     </button>
   );
 }
 
-function ServerCard({ s }: { s: MinecraftServer }) {
+function ServerCard({ s, legacy }: { s: MinecraftServer; legacy: boolean }) {
   const max = Math.max(0, s.players?.max ?? 0);
   const online = Math.max(0, s.players?.online ?? 0);
   const fill = max > 0 ? Math.min(100, (online / max) * 100) : 0;
@@ -103,7 +104,7 @@ function ServerCard({ s }: { s: MinecraftServer }) {
           <span><Icon name="users" className="icon-xs" /> Players</span>
           <b className="mono">{s.online ? `${online} / ${max}` : '– / –'}</b>
         </div>
-        <div className="mc-cap" role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={online}>
+        <div className="mc-cap" role="progressbar" aria-label="Players online" aria-valuemin={0} aria-valuemax={max} aria-valuenow={online}>
           <span style={{ width: `${s.online ? fill : 0}%` }} />
         </div>
         {sample.length > 0 ? (
@@ -113,7 +114,7 @@ function ServerCard({ s }: { s: MinecraftServer }) {
             ))}
           </div>
         ) : (
-          <p className="mc-empty">{s.online ? 'Nobody online — be the first to join.' : 'Players unavailable while offline.'}</p>
+          <p className="mc-empty">{s.online ? 'Nobody online. Be the first to join.' : 'Players unavailable while offline.'}</p>
         )}
       </div>
 
@@ -122,13 +123,16 @@ function ServerCard({ s }: { s: MinecraftServer }) {
           <span className="mc-join-label">Join address</span>
           <code>{s.joinAddress}</code>
         </div>
-        <CopyButton text={s.joinAddress} className="btn solid" />
+        <CopyButton text={s.joinAddress} solid legacy={legacy} />
       </div>
     </article>
   );
 }
 
-export default function Minecraft({ query = '' }: { query?: string }) {
+export default function Minecraft({ query = '', variant = 'app' }: { query?: string; variant?: 'app' | 'public' }) {
+  const isPublic = variant === 'public';
+  const legacy = !isPublic; // signed-in users keep the dashboard's own panel / button styles
+  const L = (cls: string) => (legacy ? cls : '');
   const { data, error } = usePoll<MinecraftData>('./api/minecraft', 10000);
   const { data: nodesData, error: nodesError } = usePoll<NodesData>('./api/nodes', 15000);
   const [guideOpen, setGuideOpen] = useState(true);
@@ -152,107 +156,135 @@ export default function Minecraft({ query = '' }: { query?: string }) {
   const heroState = !data ? 'idle' : up === servers.length && servers.length > 0 ? 'up' : up === 0 ? 'down' : 'partial';
 
   return (
-    <div className="mc-page">
+    <div className={`mc-page ${isPublic ? 'mc-public' : ''}`}>
       {/* ---------- Hero ---------- */}
-      <section className={`mc-hero ${heroState}`}>
-        <div className="mc-hero-grid" aria-hidden="true" />
-        <div className="mc-hero-body">
-          <p className="eyebrow mc-eyebrow"><Icon name="gamepad" className="icon-xs" />Minecraft Realm · CT {host?.ct ?? 200} on {host?.node ?? 'PVE2'}</p>
+      {isPublic ? (
+        <SkyHero pulse={false} className="hx-hero--page">
+          <nav className="hx-crumbs" aria-label="Breadcrumb">
+            <a href="#/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Minecraft</span>
+          </nav>
+          <p className="hx-eyebrow">Minecraft Realm</p>
           <h1 className="mc-headline">
             <span className={`mc-live ${heroState}`} aria-hidden="true" />
             {headline}
           </h1>
-          <p className="lede mc-lede">
-            Vanilla Paper server running on CT {host?.ct ?? 200} ({host?.node ?? 'pve2'}), managed by Crafty Controller — no mods needed.
+          <p className="hx-lede">
+            Vanilla Paper server, no mods needed. Copy the address, add it in Minecraft, and join.
             {data && <span className="mc-updated"> Updated {new Date(data.updatedAt).toLocaleTimeString()}.</span>}
           </p>
           {error && !data && <p className="mc-error"><Icon name="alert" className="icon-xs" />{error.message}</p>}
-          <div className="mc-actions">
-            {craftyUrl && <a className="btn solid" href={craftyUrl} target="_blank" rel="noreferrer"><Icon name="terminal" />Open Crafty Controller</a>}
-            <CopyButton text={PRIMARY_ADDRESS} label={`Copy ${PRIMARY_ADDRESS}`} />
+          <div className="mc-hero-join">
+            <div className="mc-join-addr">
+              <span className="mc-join-label">Join address</span>
+              <code>{servers[0]?.joinAddress || PRIMARY_ADDRESS}</code>
+            </div>
+            <CopyButton text={servers[0]?.joinAddress || PRIMARY_ADDRESS} label="Copy address" solid legacy={false} />
           </div>
-        </div>
-      </section>
-
-      {/* ---------- Servers ---------- */}
-      <section className="panel mc-panel">
-        <div className="panel-head">
-          <h2><Icon name="box" />Live Servers</h2>
-          <span className="muted mc-sub">{data ? `${shown.length} of ${servers.length} shown · refreshes every 10s` : 'Loading…'}</span>
-        </div>
-        {!data && !error && (
-          <div className="mc-grid">{[0].map((i) => <div className="mc-card mc-skeleton" key={i} />)}</div>
-        )}
-        {data && shown.length === 0 && <p className="muted">No servers match “{query}”.</p>}
-        {shown.length > 0 && <div className="mc-grid">{shown.map((s) => <ServerCard s={s} key={s.id} />)}</div>}
-      </section>
-
-      {/* ---------- Infrastructure ---------- */}
-      <div className="grid-2 mc-infra">
-        <section className="panel mc-panel">
-          <div className="panel-head">
-            <h2><Icon name="server" />CT {host?.ct ?? 200} Host &amp; Crafty</h2>
-            <span className={`pill ${host ? (host.craftyUp ? 'up' : 'down') : ''}`}><i />Crafty {host ? (host.craftyUp ? 'online' : 'offline') : '…'}</span>
+        </SkyHero>
+      ) : (
+        <section className={`mc-hero ${heroState}`}>
+          <div className="mc-hero-grid" aria-hidden="true" />
+          <div className="mc-hero-body">
+            <p className="eyebrow mc-eyebrow"><Icon name="gamepad" className="icon-xs" />Minecraft Realm · CT {host?.ct ?? 200} on {host?.node ?? 'PVE2'}</p>
+            <h1 className="mc-headline">
+              <span className={`mc-live ${heroState}`} aria-hidden="true" />
+              {headline}
+            </h1>
+            <p className="lede mc-lede">
+              Vanilla Paper server running on CT {host?.ct ?? 200} ({host?.node ?? 'pve2'}), managed by Crafty Controller. No mods needed.
+              {data && <span className="mc-updated"> Updated {new Date(data.updatedAt).toLocaleTimeString()}.</span>}
+            </p>
+            {error && !data && <p className="mc-error"><Icon name="alert" className="icon-xs" />{error.message}</p>}
+            <div className="mc-actions">
+              {craftyUrl && <a className="btn solid mc-btn" href={craftyUrl} target="_blank" rel="noreferrer"><Icon name="terminal" />Open Crafty Controller</a>}
+              <CopyButton text={PRIMARY_ADDRESS} label={`Copy ${PRIMARY_ADDRESS}`} legacy />
+            </div>
           </div>
-          <dl className="mc-facts">
-            <dt>Container</dt><dd className="mono">CT {host?.ct ?? 200} · {host?.ctName ?? 'minecraft'}</dd>
-            {host?.ip && <><dt>Address</dt><dd className="mono">{host.ip}</dd></>}
-            <dt>Proxmox node</dt><dd className="mono">{host?.node ?? 'pve2'}{host?.nodeIp ? ` · ${host.nodeIp}` : ''}</dd>
-            {host?.craftyMs != null && <><dt>Crafty latency</dt><dd className={`mono mc-ping ${pingClass(host.craftyMs)}`}>{fmtMs(host.craftyMs)}</dd></>}
-            {host?.backupSchedule && <><dt>Backups</dt><dd>{host.backupSchedule}</dd></>}
-          </dl>
-          {host?.craftyUrls && host.craftyUrls.length > 0 && (
-            <div className="mc-links">
-              {host.craftyUrls.map((u) => (
-                <a key={u} className="chip mono" href={u} target="_blank" rel="noreferrer"><Icon name="external" className="icon-xs" />{u.replace(/^https?:\/\//, '')}</a>
+        </section>
+      )}
+
+      <div className={isPublic ? 'hx-wrap mc-wrap' : ''}>
+        {/* ---------- Servers ---------- */}
+        <section className={`${L('panel')} mc-panel`}>
+          <div className={`${L('panel-head')} mc-panel-head`}>
+            <h2><Icon name="box" />Live Servers</h2>
+            <span className="muted mc-sub">{data ? `${shown.length} of ${servers.length} shown · refreshes every 10s` : 'Loading…'}</span>
+          </div>
+          {!data && !error && (
+            <div className="mc-grid">{[0].map((i) => <div className="mc-card mc-skeleton" key={i} />)}</div>
+          )}
+          {error && !data && isPublic && <p className="muted">The live server list could not be loaded. It retries every 10 seconds.</p>}
+          {data && shown.length === 0 && <p className="muted">No servers match “{query}”.</p>}
+          {shown.length > 0 && <div className="mc-grid">{shown.map((s) => <ServerCard s={s} legacy={legacy} key={s.id} />)}</div>}
+        </section>
+
+        {/* ---------- Infrastructure ---------- */}
+        <div className={`${L('grid-2')} mc-infra`}>
+          <section className={`${L('panel')} mc-panel`}>
+            <div className={`${L('panel-head')} mc-panel-head`}>
+              <h2><Icon name="server" />CT {host?.ct ?? 200} Host &amp; Crafty</h2>
+              <span className={`${L('pill')} mc-pill ${host ? (host.craftyUp ? 'up' : 'down') : ''}`}><i />Crafty {host ? (host.craftyUp ? 'online' : 'offline') : '…'}</span>
+            </div>
+            <dl className="mc-facts">
+              <dt>Container</dt><dd className="mono">CT {host?.ct ?? 200} · {host?.ctName ?? 'minecraft'}</dd>
+              {host?.ip && <><dt>Address</dt><dd className="mono">{host.ip}</dd></>}
+              <dt>Proxmox node</dt><dd className="mono">{host?.node ?? 'pve2'}{host?.nodeIp ? ` · ${host.nodeIp}` : ''}</dd>
+              {host?.craftyMs != null && <><dt>Crafty latency</dt><dd className={`mono mc-ping ${pingClass(host.craftyMs)}`}>{fmtMs(host.craftyMs)}</dd></>}
+              {host?.backupSchedule && <><dt>Backups</dt><dd>{host.backupSchedule}</dd></>}
+            </dl>
+            {host?.craftyUrls && host.craftyUrls.length > 0 && (
+              <div className="mc-links">
+                {host.craftyUrls.map((u) => (
+                  <a key={u} className={`${L('chip')} mc-chip mono`} href={u} target="_blank" rel="noreferrer"><Icon name="external" className="icon-xs" />{u.replace(/^https?:\/\//, '')}</a>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className={`${L('panel')} mc-panel`}>
+            <div className={`${L('panel-head')} mc-panel-head`}>
+              <h2><Icon name="grid" />Proxmox Nodes</h2>
+              <span className="muted mc-sub">{nodes.length ? `${nodes.filter((n) => n.online).length}/${nodes.length} up` : nodesError ? 'unavailable' : 'Loading…'}</span>
+            </div>
+            {nodesError && !nodesData && <p className="mc-error"><Icon name="alert" className="icon-xs" />{nodesError.message}</p>}
+            <ul className="mc-nodes">
+              {nodes.map((n) => (
+                <li key={n.id} className={`mc-node ${n.online ? '' : 'off'} ${n.id === (host?.node ?? 'pve2') || n.name === (host?.node ?? 'pve2') ? 'is-host' : ''}`}>
+                  <Dot state={n.online ? 'up' : 'down'} />
+                  <div className="mc-node-main">
+                    <div className="mc-node-name">
+                      {n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.name}</a> : <span>{n.name}</span>}
+                      <span className="mc-node-role">{n.role}</span>
+                    </div>
+                    <div className="mc-node-meta mono">{n.ip ? `${n.ip}:${n.port} · ` : ''}{n.specs}</div>
+                  </div>
+                  <span className={`mc-ping mono ${pingClass(n.ms)}`}>{n.online ? fmtMs(n.ms) : 'down'}</span>
+                </li>
               ))}
+            </ul>
+          </section>
+        </div>
+
+        {/* ---------- Quick join guide ---------- */}
+        <section className={`${L('panel')} mc-panel mc-guide`}>
+          <button type="button" className="mc-guide-toggle" onClick={() => setGuideOpen((o) => !o)} aria-expanded={guideOpen}>
+            <h2><Icon name="spark" />Quick Join Guide</h2>
+            <Icon name="chevron" className={`icon mc-chev ${guideOpen ? 'open' : ''}`} />
+          </button>
+          {guideOpen && (
+            <div className="mc-guide-body">
+              <div className="mc-track">
+                <h3><span className="mc-block vanilla" aria-hidden="true" />Vanilla Paper <span className="mc-badge paper">No mods needed</span></h3>
+                <ol className="mc-steps">
+                  <li><b>1</b><div><strong>Launch Minecraft</strong><p>Open the official Java launcher or SKlauncher. No modpacks or extra loaders are required.</p></div></li>
+                  <li><b>2</b><div><strong>Match the version</strong><p>Select the Minecraft version shown on the Vanilla Paper server card above.</p></div></li>
+                  <li><b>3</b><div><strong>Join</strong><p>Multiplayer → Add Server (or Direct Connect) → <code>{PRIMARY_ADDRESS}</code></p></div></li>
+                </ol>
+              </div>
             </div>
           )}
         </section>
-
-        <section className="panel mc-panel">
-          <div className="panel-head">
-            <h2><Icon name="grid" />Proxmox Nodes</h2>
-            <span className="muted mc-sub">{nodes.length ? `${nodes.filter((n) => n.online).length}/${nodes.length} up` : nodesError ? 'unavailable' : 'Loading…'}</span>
-          </div>
-          {nodesError && !nodesData && <p className="mc-error"><Icon name="alert" className="icon-xs" />{nodesError.message}</p>}
-          <ul className="mc-nodes">
-            {nodes.map((n) => (
-              <li key={n.id} className={`mc-node ${n.online ? '' : 'off'} ${n.id === (host?.node ?? 'pve2') || n.name === (host?.node ?? 'pve2') ? 'is-host' : ''}`}>
-                <Dot state={n.online ? 'up' : 'down'} />
-                <div className="mc-node-main">
-                  <div className="mc-node-name">
-                    {n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.name}</a> : <span>{n.name}</span>}
-                    <span className="mc-node-role">{n.role}</span>
-                  </div>
-                  <div className="mc-node-meta mono">{n.ip ? `${n.ip}:${n.port} · ` : ''}{n.specs}</div>
-                </div>
-                <span className={`mc-ping mono ${pingClass(n.ms)}`}>{n.online ? fmtMs(n.ms) : 'down'}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
       </div>
-
-      {/* ---------- Quick join guide ---------- */}
-      <section className="panel mc-panel mc-guide">
-        <button type="button" className="mc-guide-toggle" onClick={() => setGuideOpen((o) => !o)} aria-expanded={guideOpen}>
-          <h2><Icon name="spark" />Quick Join Guide</h2>
-          <Icon name="chevron" className={`icon mc-chev ${guideOpen ? 'open' : ''}`} />
-        </button>
-        {guideOpen && (
-          <div className="mc-guide-body">
-            <div className="mc-track">
-              <h3><span className="mc-block vanilla" aria-hidden="true" />Vanilla Paper <span className="mc-badge paper">No mods needed</span></h3>
-              <ol className="mc-steps">
-                <li><b>1</b><div><strong>Launch Minecraft</strong><p>Open the official Java launcher or SKlauncher — no modpacks or extra loaders required.</p></div></li>
-                <li><b>2</b><div><strong>Match the version</strong><p>Select the Minecraft version shown on the Vanilla Paper server card above.</p></div></li>
-                <li><b>3</b><div><strong>Join</strong><p>Multiplayer → Add Server (or Direct Connect) → <code>{PRIMARY_ADDRESS}</code></p></div></li>
-              </ol>
-            </div>
-          </div>
-        )}
-      </section>
     </div>
   );
 }

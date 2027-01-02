@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PublicHome from './pages/PublicHome';
 import { CommandBar } from './ui/CommandBar';
+import { PublicShell } from './ui/PublicShell';
 import config from './config/services.json';
 import { apiJson, applyConfig,
   AVATAR_GLYPH,
@@ -296,11 +297,17 @@ export function App() {
   const isPublicHome = !pass && !user && page === 'overview';
 
   if (isPublicHome) {
+    return <PublicHome stats={stats} statsError={statsError} />;
+  }
+
+  // Signed-out visitors get the Minecraft page inside the public shell; the server already strips private fields.
+  if (!pass && !user && page === 'minecraft') {
     return (
-      <>
-        <div className="scanlines" aria-hidden="true" />
-        <PublicHome stats={stats} statsError={statsError} />
-      </>
+      <PublicShell>
+        <Suspense fallback={<p className="hx-loading">Loading…</p>}>
+          <Minecraft variant="public" />
+        </Suspense>
+      </PublicShell>
     );
   }
 

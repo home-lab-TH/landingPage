@@ -1,116 +1,93 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { PublicShell, SkyHero } from '../ui/PublicShell';
 import { bytes, copyText, duration, formatAgo, pct, usePoll } from '../lib';
-import type { HomelabNode, MinecraftData, NodesData, Stats } from '../lib';
+import type { MinecraftData, NodesData, SiteState, Stats } from '../lib';
 
-const WHOAMI_TEXT = 'Avraham Arazi — self-hosted homelab with friends Jacob Tarab & Ariel Ahunov.';
+/* Public home: a short teaser page. Every number comes from a real public endpoint.
+   When an endpoint is missing or fails, the box says so instead of showing a sample value. */
+
 const DEFAULT_MC_ADDRESS = 'mc2.avrahamarazi.com';
 
-const FALLBACK_NODES: Pick<HomelabNode, 'id' | 'name'>[] = [
-  { id: 'server', name: 'server' },
-  { id: 'pve2', name: 'pve2' },
-  { id: 'pve3', name: 'pve3' },
-];
+type HistoryPoint = { t: number; cpu: number | null; mem: number | null; netin: number | null; netout: number | null };
+type HistoryData = { range: string; points: HistoryPoint[] };
+type UptimeData = { hours: number; sites: Record<string, { pct: number | null; ms: number | null; buckets: [number, number | null, number | null][] }> };
+type ServicesData = { at: string; results: SiteState[] };
+type HealthData = { at: string; disksOk: number; disksTotal: number };
 
-const PUBLIC_NODE_SPECS: Record<string, string> = {
-  server: 'PVE 9.2 · i5-10400 · 16 GB · Web apps, DB & agents.',
-  pve2: 'PVE 9.2 · i7-1165G7 · 16 GB · Vanilla Paper Minecraft.',
-  pve3: 'PVE 9.3 · i7-14700 · 16 GB · Local Ollama AI, QA & /holo/.',
+/* ---------- small pieces ---------- */
+
+function useInView<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return undefined;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); }
+    }, { threshold: 0.2 });
+    io.observe(el);
+    // safety net: never leave a graph blank if the browser never reports it as visible
+    const fallback = window.setTimeout(() => setSeen(true), 2500);
+    return () => { io.disconnect(); window.clearTimeout(fallback); };
+  }, [seen]);
+  return [ref, seen] as const;
+}
+
+/** Line graph of real samples. Draws itself once when it scrolls into view. */
+function Spark({ values, label }: { values: number[]; label: string }) {
+  const [ref, seen] = useInView<SVGSVGElement>();
+  if (values.length < 2) return <div className="hx-spark-empty">No samples yet</div>;
+  const top = Math.max(...values, 0.0001);
+  const w = 300;
+  const h = 56;
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 4 - (v / top) * (h - 10)).toFixed(1)}`).join(' ');
+  return (
+    <svg ref={ref} className={`hx-spark ${seen ? 'in' : ''}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={label}>
+      <line x1="0" y1={h - 1} x2={w} y2={h - 1} stroke="rgba(255,255,255,.09)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      <polyline points={pts} fill="none" stroke="#D9A441" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+const thin = <T,>(list: T[], max: number): T[] => {
+  if (list.length <= max) return list;
+  const step = list.length / max;
+  return Array.from({ length: max }, (_, i) => list[Math.floor(i * step)]);
 };
 
-type ProgramLink = {
-  kind: 'link';
-  idx: string;
-  id: string;
-  title: string;
-  desc: string;
-  href: string;
-  pathLabel: string;
-  icon: ReactNode;
-};
+const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
-type ProgramCopy = {
-  kind: 'copy';
-  idx: string;
-  id: string;
-  title: string;
-  desc: string;
-  copyValue: string;
-  icon: ReactNode;
-};
+function Metric({ name, now, note, values, label }: { name: string; now: string; note: string; values: number[]; label: string }) {
+  return (
+    <div className="hx-metric">
+      <div className="hx-metric-head">
+        <span className="hx-k">{name}</span>
+        <span className="hx-num">{now}</span>
+      </div>
+      <Spark values={values} label={label} />
+      <p className="hx-small">{note}</p>
+    </div>
+  );
+}
 
-type ProgramItem = ProgramLink | ProgramCopy;
+function LiveState({ state, children }: { state: 'up' | 'down' | 'idle'; children: ReactNode }) {
+  return <span className={`hx-state ${state}`}><i aria-hidden="true" />{children}</span>;
+}
 
-const ProgramIcon = ({ children }: { children: ReactNode }) => (
-  <svg
-    className="at-menu-icon"
-    width="17"
-    height="17"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.75"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    {children}
-  </svg>
-);
+function Row({ href, title, desc, aside, external }: { href: string; title: string; desc: string; aside?: ReactNode; external?: boolean }) {
+  return (
+    <a className="hx-row" href={href} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+      <span className="hx-row-main">
+        <span className="hx-row-title">{title}</span>
+        <span className="hx-row-desc">{desc}</span>
+      </span>
+      {aside && <span className="hx-row-aside">{aside}</span>}
+    </a>
+  );
+}
 
-const ICON_GAME = (
-  <ProgramIcon>
-    <rect x="2" y="6" width="20" height="12" rx="3" />
-    <path d="M6 12h4" />
-    <path d="M8 10v4" />
-    <circle cx="15.5" cy="11" r="0.9" fill="currentColor" />
-    <circle cx="17.5" cy="13" r="0.9" fill="currentColor" />
-  </ProgramIcon>
-);
-const ICON_PORTFOLIO = (
-  <ProgramIcon>
-    <rect x="4" y="3" width="16" height="18" rx="2" />
-    <path d="M8 8h8" />
-    <path d="M8 12h8" />
-    <path d="M8 16h5" />
-  </ProgramIcon>
-);
-const ICON_NEWS = (
-  <ProgramIcon>
-    <path d="M4 6h16v12H4z" />
-    <path d="M8 10h8" />
-    <path d="M8 14h5" />
-  </ProgramIcon>
-);
-const ICON_CODEZI = (
-  <ProgramIcon>
-    <polygon points="12 3 21 8.5 21 15.5 12 21 3 15.5 3 8.5" />
-    <path d="M12 12 21 8.5" />
-    <path d="M12 12v9" />
-    <path d="M12 12 3 8.5" />
-  </ProgramIcon>
-);
-const ICON_MINECRAFT = (
-  <ProgramIcon>
-    <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
-    <path d="M4 7.5 12 12l8-4.5" />
-    <path d="M12 12v9" />
-  </ProgramIcon>
-);
-const ICON_HOLO = (
-  <ProgramIcon>
-    <path d="M12 3 3 9l9 6 9-6-9-6Z" />
-    <path d="m3 15 9 6 9-6" />
-  </ProgramIcon>
-);
-
-const publicNodeSpec = (node: Pick<HomelabNode, 'id' | 'specs'>): string =>
-  PUBLIC_NODE_SPECS[node.id] ?? (node.specs || 'Proxmox VE host.');
-
-const backupTimeSummary = (schedule?: string): string => {
-  const match = schedule?.match(/\b(\d{2}:\d{2})\b/);
-  return match ? `Daily ${match[1]} · world & lab` : 'Daily 04:15 · world & lab';
-};
+/* ---------- the page ---------- */
 
 export default function PublicHome({
   stats,
@@ -121,402 +98,291 @@ export default function PublicHome({
 }) {
   const { data: nodesData, error: nodesError } = usePoll<NodesData>('./api/nodes', 15000);
   const { data: mcData, error: mcError } = usePoll<MinecraftData>('./api/minecraft', 10000);
+  const { data: history, error: historyError } = usePoll<HistoryData>('./api/history?range=day', 60000);
+  const { data: uptime, error: uptimeError } = usePoll<UptimeData>('./api/uptime?hours=168', 120000);
+  const { data: services } = usePoll<ServicesData>('./api/services', 30000);
+  const { data: health } = usePoll<HealthData>('./api/health', 120000);
 
-  const [typed, setTyped] = useState(() => {
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return WHOAMI_TEXT;
-    }
-    return '';
-  });
-  const [activeIdx, setActiveIdx] = useState(0);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<number | undefined>(undefined);
-  const menuRef = useRef<HTMLUListElement | null>(null);
-
+  const [, setTick] = useState(0);
   useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setTyped(WHOAMI_TEXT);
-      return undefined;
-    }
-    let idx = 0;
-    let timer = 0;
-    const tick = () => {
-      idx += 1;
-      setTyped(WHOAMI_TEXT.slice(0, idx));
-      if (idx < WHOAMI_TEXT.length) {
-        timer = window.setTimeout(tick, 18);
-      }
-    };
-    timer = window.setTimeout(tick, 18);
-    return () => window.clearTimeout(timer);
+    const t = window.setInterval(() => { if (!document.hidden) setTick((n) => n + 1); }, 5000);
+    return () => { window.clearInterval(t); window.clearTimeout(copyTimer.current); };
   }, []);
 
-  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+  // #/apps and #/about are sections of this page
+  useEffect(() => {
+    const go = () => {
+      const route = window.location.hash.replace(/^#\/?/, '');
+      if (route !== 'apps' && route !== 'about') return;
+      // the app scrolls to the top on every hash change; run after it
+      window.setTimeout(() => {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.getElementById(route)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+      }, 30);
+    };
+    go();
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, []);
 
+  /* ----- derived, real values ----- */
+  const nodes = nodesData?.nodes ?? [];
+  const nodesOnline = nodes.filter((n) => n.online).length;
+  const running = stats?.guests.filter((g) => g.status === 'running').length ?? 0;
+  const guestTotal = stats?.guests.length ?? 0;
   const mcServer = mcData?.servers[0] ?? null;
   const mcJoin = mcServer?.joinAddress || DEFAULT_MC_ADDRESS;
+  const siteList = services?.results ?? [];
+  const siteById = useMemo(() => Object.fromEntries(siteList.map((s) => [s.id, s])), [siteList]);
+  const sitesUp = siteList.filter((s) => s.up).length;
 
-  const programs = useMemo<ProgramItem[]>(() => {
-    const mcDesc = mcServer
-      ? mcServer.online
-        ? `Vanilla Paper on pve2 · ${mcServer.players.online}/${mcServer.players.max} online (${mcJoin}).`
-        : `Vanilla Paper on pve2 · offline (${mcJoin}).`
-      : `Vanilla Paper on pve2 · ${mcJoin}.`;
+  const points = history?.points ?? [];
+  const cpuSeries = thin(points.filter((p) => p.cpu != null).map((p) => p.cpu as number), 60);
+  const memSeries = thin(points.filter((p) => p.mem != null).map((p) => p.mem as number), 60);
+  const netSeries = thin(points.filter((p) => p.netin != null || p.netout != null).map((p) => (p.netin ?? 0) + (p.netout ?? 0)), 60);
+  const lastNet = netSeries.length ? netSeries[netSeries.length - 1] : null;
+  const cpuNow = stats ? stats.host.cpu : cpuSeries.length ? cpuSeries[cpuSeries.length - 1] : null;
+  const memNow = stats && stats.host.maxmem ? stats.host.mem / stats.host.maxmem : memSeries.length ? memSeries[memSeries.length - 1] : null;
 
-    return [
-      {
-        kind: 'link',
-        idx: '01',
-        id: 'game',
-        title: 'Arcade 2077',
-        desc: '8 cyberpunk games, Homelab Defender & WILDCARD multiplayer.',
-        href: '/game/',
-        pathLabel: '/game/',
-        icon: ICON_GAME,
-      },
-      {
-        kind: 'link',
-        idx: '02',
-        id: 'portfolio',
-        title: 'Portfolio',
-        desc: "Avraham's personal site in EN / HE with live server stats.",
-        href: '/portfolio/',
-        pathLabel: '/portfolio/',
-        icon: ICON_PORTFOLIO,
-      },
-      {
-        kind: 'link',
-        idx: '03',
-        id: 'news',
-        title: 'News Reader',
-        desc: 'Fast local RSS news reader stored in MongoDB.',
-        href: '/news/',
-        pathLabel: '/news/',
-        icon: ICON_NEWS,
-      },
-      {
-        kind: 'link',
-        idx: '04',
-        id: 'codezi',
-        title: 'CodeZi',
-        desc: 'Real-time poker, group games, and shared leaderboards.',
-        href: '/codezi/',
-        pathLabel: '/codezi/',
-        icon: ICON_CODEZI,
-      },
-      {
-        kind: 'copy',
-        idx: '05',
-        id: 'minecraft',
-        title: 'Minecraft Realm',
-        desc: mcDesc,
-        copyValue: mcJoin,
-        icon: ICON_MINECRAFT,
-      },
-      {
-        kind: 'link',
-        idx: '06',
-        id: 'holo',
-        title: 'FOLD // HOLO',
-        desc: 'Head-tracked corner hologram built for foldable phones.',
-        href: '/holo/',
-        pathLabel: '/holo/',
-        icon: ICON_HOLO,
-      },
-    ];
-  }, [mcJoin, mcServer]);
+  // 7 bars, one per 24 hours, each the share of successful checks across the public sites
+  const dayBars = useMemo(() => {
+    if (!uptime) return null;
+    const end = Date.now();
+    const day = 86400000;
+    const sums = Array.from({ length: 7 }, () => ({ ok: 0, n: 0 }));
+    let anyBucket = false;
+    Object.values(uptime.sites).forEach((s) => {
+      s.buckets.forEach(([t, ratio]) => {
+        if (ratio == null) return;
+        const i = 6 - Math.floor((end - t) / day);
+        if (i < 0 || i > 6) return;
+        sums[i].ok += ratio;
+        sums[i].n += 1;
+        anyBucket = true;
+      });
+    });
+    if (!anyBucket) return null;
+    return sums.map((s, i) => ({
+      ratio: s.n ? s.ok / s.n : null,
+      label: new Date(end - (6 - i) * day).toLocaleDateString(undefined, { weekday: 'short' }),
+    }));
+  }, [uptime]);
+  const sitePcts = Object.values(uptime?.sites ?? {}).map((s) => s.pct).filter((p): p is number => p != null);
+  const uptimeAvg = sitePcts.length ? avg(sitePcts) : null;
 
-  const scrollToSection = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
-    const id = event.currentTarget.getAttribute('href')?.slice(1);
-    if (!id) return;
-    event.preventDefault();
-    const el = document.getElementById(id);
-    if (!el) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
-    if (id === 'main') {
-      el.focus({ preventScroll: true });
-    }
-  }, []);
+  const latestAt = [stats?.at, nodesData?.updatedAt, mcData?.updatedAt, services?.at]
+    .filter((s): s is string => Boolean(s))
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] ?? null;
+  const fresh = latestAt ? `Updated ${formatAgo(latestAt)}` : '';
 
-  const handleCopyMc = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-    const address = event.currentTarget.dataset.copy || DEFAULT_MC_ADDRESS;
-    void copyText(address).then((ok) => {
+  const allFailed = Boolean(statsError && nodesError && mcError);
+  const nothingYet = !stats && !nodesData && !mcData && !services;
+  const nodesOk = nodesData ? nodesOnline === nodes.length && nodes.length > 0 : null;
+  const sitesOk = services ? sitesUp === siteList.length : null;
+  const isOk = nodesOk !== false && sitesOk !== false && !(stats && running < guestTotal);
+  const parts = [
+    nodesData ? `${nodesOnline} of ${nodes.length} servers up` : '',
+    stats ? `${running} containers running` : '',
+    mcServer ? (mcServer.online ? `${mcServer.players.online} playing Minecraft` : 'Minecraft is offline') : '',
+  ].filter(Boolean);
+  const liveLine = allFailed
+    ? 'Live data is not reachable right now.'
+    : nothingYet
+      ? 'Checking the lab.'
+      : `${isOk ? 'Everything is running.' : 'Some parts are down.'} ${parts.join(', ')}.${fresh ? ` ${fresh}.` : ''}`;
+
+  // one pulse on the constellation when the overall picture changes
+  const statusKey = nodesData && services ? `${nodesOnline}/${nodes.length}|${sitesUp}/${siteList.length}|${mcServer?.online ?? ''}` : null;
+  const lastKey = useRef<string | null>(null);
+  const [pulse, setPulse] = useState(false);
+  useEffect(() => {
+    if (statusKey == null) return undefined;
+    const before = lastKey.current;
+    lastKey.current = statusKey;
+    if (before == null || before === statusKey) return undefined;
+    setPulse(true);
+    const t = window.setTimeout(() => setPulse(false), 1600);
+    return () => window.clearTimeout(t);
+  }, [statusKey]);
+
+  const copyAddress = () => {
+    void copyText(mcJoin).then((ok) => {
       if (!ok) return;
       setCopied(true);
       window.clearTimeout(copyTimer.current);
-      copyTimer.current = window.setTimeout(() => setCopied(false), 1600);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
     });
-  }, []);
+  };
 
-  const handleMenuActivate = useCallback((event: { currentTarget: HTMLElement }) => {
-    const idx = Number(event.currentTarget.dataset.idx);
-    if (Number.isInteger(idx)) setActiveIdx(idx);
-  }, []);
+  const svcState = (id: string): ReactNode => {
+    const s = siteById[id];
+    if (!services) return <LiveState state="idle">Checking</LiveState>;
+    if (!s) return null;
+    return s.up ? <LiveState state="up">Answering</LiveState> : <LiveState state="down">Not answering</LiveState>;
+  };
 
-  const handleMenuKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLElement>) => {
-      const idx = Number(event.currentTarget.dataset.idx);
-      const items = menuRef.current?.querySelectorAll<HTMLElement>('.at-menu-item');
-      if (!items || !items.length || !Number.isInteger(idx)) return;
-      const len = items.length;
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        const nextIdx = (idx + (event.key === 'ArrowDown' ? 1 : -1) + len) % len;
-        setActiveIdx(nextIdx);
-        items[nextIdx]?.focus();
-      } else if (event.key === 'Home') {
-        event.preventDefault();
-        setActiveIdx(0);
-        items[0]?.focus();
-      } else if (event.key === 'End') {
-        event.preventDefault();
-        setActiveIdx(len - 1);
-        items[len - 1]?.focus();
-      }
-    },
-    [],
-  );
-
-  const nodes = nodesData?.nodes ?? [];
-  const nodesOnline = nodes.filter((n) => n.online).length;
-  const nodesState = !nodesData
-    ? nodesError ? 'down' : 'idle'
-    : nodesOnline === nodes.length && nodes.length > 0
-      ? 'ok'
-      : nodesOnline === 0
-        ? 'down'
-        : 'warn';
-
-  const runningGuests = stats?.guests.filter((g) => g.status === 'running').length ?? 0;
-
-  const latestAt = useMemo(() => {
-    const stamps = [stats?.at, nodesData?.updatedAt, mcData?.updatedAt]
-      .filter((s): s is string => Boolean(s))
-      .sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
-    return stamps[0] ?? null;
-  }, [stats?.at, nodesData?.updatedAt, mcData?.updatedAt]);
-
-  const statusHint = latestAt
-    ? `Live · Updated ${formatAgo(latestAt)}`
-    : statsError && nodesError && mcError
-      ? 'Live telemetry unavailable'
-      : 'Checking live status…';
-
-  const shownNodes = nodes.length > 0
-    ? nodes
-    : FALLBACK_NODES.map((n) => ({
-        id: n.id,
-        name: n.name,
-        online: false,
-        ms: 0,
-        specs: PUBLIC_NODE_SPECS[n.id],
-      }));
+  const headline = nodesData
+    ? `${nodesOnline} of ${nodes.length} servers up`
+    : nodesError ? 'Server status unavailable' : 'Checking servers';
 
   return (
-    <div className="at-shell">
-      <a className="at-skip" href="#main" onClick={scrollToSection}>
-        Skip to content
-      </a>
-
-      <header className="at-topbar">
-        <div className="at-wrap at-topbar-inner">
-          <a className="at-brand" href="#top" onClick={scrollToSection}>
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <polyline points="7 9 10 12 7 15" />
-              <line x1="12" y1="15" x2="17" y2="15" />
-            </svg>
-            <span>avrahamarazi.com</span>
-          </a>
-
-          <nav className="at-nav" aria-label="Primary">
-            <a href="#menu" onClick={scrollToSection}>Apps</a>
-            <a href="#status" onClick={scrollToSection}>Status</a>
-            <a className="at-nav-login" href="#/login">[Login]</a>
-          </nav>
+    <PublicShell active="home">
+      <SkyHero pulse={pulse}>
+        <p className="hx-eyebrow">Avraham Arazi · Self-hosted homelab</p>
+        <h1>The lab is awake.</h1>
+        <p className="hx-lede">Games, apps and live server graphs, all running on three machines at home. Start with the server status, then look around.</p>
+        <div className="hx-cta">
+          <a className="hx-pill" href="#/services">See server status</a>
+          <a className="hx-pill ghost" href="/game/">Play a game</a>
         </div>
-      </header>
+        <p className="hx-live">{liveLine}</p>
+      </SkyHero>
 
-      <main id="main" className="at-wrap" tabIndex={-1}>
-        <section id="top" className="at-hero">
-          <div className="at-prompt-box" aria-label="Introduction">
-            <div className="at-prompt-cmd">$ whoami</div>
-            <div className="at-prompt-out">
-              <span>{typed}</span>
-              <span className="at-cursor" aria-hidden="true" />
-            </div>
-          </div>
+      <div className="hx-wrap">
+        {/* ---------- graphs first ---------- */}
+        <section className="hx-grid2" aria-label="Health and reliability">
+          <article className="hx-box">
+            <p className="hx-eyebrow">Health</p>
+            <h2 className="hx-big">{headline}</h2>
+            <p className="hx-small">
+              {stats ? `${running} of ${guestTotal} containers running` : statsError ? 'Container counts unavailable' : 'Checking containers'}
+              {stats?.host.uptime ? ` · host up ${duration(stats.host.uptime)}` : ''}
+            </p>
 
-          <h1>Play, read, or explore the lab.</h1>
-          <p className="at-lede">
-            Six public apps and games running on three Proxmox servers at home. Tap any item below to open it.<span className="at-kbd-only"> Or use Tab and the arrow keys.</span>
-          </p>
+            {historyError && !history ? (
+              <p className="hx-note">The 24-hour graphs are unavailable right now.</p>
+            ) : !history ? (
+              <p className="hx-note">Loading the last 24 hours.</p>
+            ) : (
+              <div className="hx-metrics">
+                <Metric
+                  name="CPU"
+                  now={cpuNow != null ? pct(cpuNow) : 'n/a'}
+                  note={cpuSeries.length ? `24 h average ${pct(avg(cpuSeries))}, peak ${pct(Math.max(...cpuSeries))}` : 'No samples'}
+                  values={cpuSeries}
+                  label={`CPU use over the last 24 hours${cpuNow != null ? `, now ${pct(cpuNow)}` : ''}`}
+                />
+                <Metric
+                  name="Memory"
+                  now={memNow != null ? pct(memNow) : 'n/a'}
+                  note={memSeries.length ? `24 h average ${pct(avg(memSeries))}, peak ${pct(Math.max(...memSeries))}` : 'No samples'}
+                  values={memSeries}
+                  label={`Memory use over the last 24 hours${memNow != null ? `, now ${pct(memNow)}` : ''}`}
+                />
+                <Metric
+                  name="Network"
+                  now={lastNet != null ? `${bytes(lastNet)}/s` : 'n/a'}
+                  note={netSeries.length ? `24 h average ${bytes(avg(netSeries))}/s, in and out` : 'No samples'}
+                  values={netSeries}
+                  label={`Network traffic over the last 24 hours${lastNet != null ? `, now ${bytes(lastNet)} per second` : ''}`}
+                />
+              </div>
+            )}
+            <a className="hx-link" href="#/services">See full status</a>
+          </article>
 
-          <div className="at-actions">
-            <a className="at-btn primary" href="/game/">Play Arcade 2077 &rarr;</a>
-            <a className="at-btn" href="#/login">Owner Dashboard</a>
-          </div>
-        </section>
+          <article className="hx-box">
+            <p className="hx-eyebrow">Reliability</p>
+            <h2 className="hx-big">
+              {services ? `${sitesUp} of ${siteList.length} sites answering` : uptimeError ? 'Site checks unavailable' : 'Checking sites'}
+            </h2>
+            <p className="hx-small">
+              {uptimeAvg != null ? `${uptimeAvg.toFixed(1)}% of checks passed over the last 7 days.` : uptimeError ? 'Uptime history unavailable.' : 'Loading 7-day uptime.'}
+            </p>
 
-        <div className="at-sec-head" id="menu">
-          <h2>01 // Select Program</h2>
-          <span className="at-sec-hint at-kbd-only">Tab or &uarr;/&darr; &middot; Enter to open</span>
-        </div>
-
-        <section className="at-term-panel" aria-label="Public apps menu">
-          <ul className="at-menu-list" id="app-menu" ref={menuRef}>
-            {programs.map((item, idx) => {
-              const isActive = activeIdx === idx;
-              const common = (
-                <>
-                  <span className="at-caret" aria-hidden="true">&gt;</span>
-                  <span className="at-menu-idx">{item.idx}</span>
-                  <span className="at-menu-main">
-                    <span className="at-menu-top">
-                      {item.icon}
-                      <span className="at-menu-title">{item.title}</span>
-                    </span>
-                    <span className="at-menu-desc">{item.desc}</span>
-                  </span>
-                </>
-              );
-
-              if (item.kind === 'copy') {
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="at-menu-item"
-                      data-idx={idx}
-                      data-copy={item.copyValue}
-                      data-active={String(isActive)}
-                      onFocus={handleMenuActivate}
-                      onMouseEnter={handleMenuActivate}
-                      onKeyDown={handleMenuKeyDown}
-                      onClick={handleCopyMc}
-                      aria-live="polite"
-                    >
-                      {common}
-                      <span className="at-menu-go">{copied ? 'COPIED' : 'COPY \u21B5'}</span>
-                    </button>
+            {dayBars ? (
+              <ol className="hx-bars" aria-label="Share of checks passed per day, last 7 days">
+                {dayBars.map((b, i) => (
+                  <li key={i} aria-label={b.ratio == null ? `${b.label}: no data` : `${b.label}: ${(b.ratio * 100).toFixed(1)}% passed`}>
+                    <span className="hx-bar-track"><span className={`hx-bar ${b.ratio == null ? 'none' : ''}`} style={{ height: `${b.ratio == null ? 6 : Math.max(8, b.ratio * 100)}%` }} /></span>
+                    <span className="hx-bar-label" aria-hidden="true">{b.label}</span>
                   </li>
-                );
-              }
+                ))}
+              </ol>
+            ) : (
+              !uptimeError && <p className="hx-note">Uptime history starts filling in after the first day of checks.</p>
+            )}
 
-              return (
-                <li key={item.id}>
-                  <a
-                    className="at-menu-item"
-                    href={item.href}
-                    data-idx={idx}
-                    data-active={String(isActive)}
-                    onFocus={handleMenuActivate}
-                    onMouseEnter={handleMenuActivate}
-                    onKeyDown={handleMenuKeyDown}
-                  >
-                    {common}
-                    <span className="at-menu-go">{item.pathLabel} &crarr;</span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
+            <dl className="hx-facts">
+              {health && health.disksTotal > 0 && (
+                <>
+                  <dt>Drive health</dt>
+                  <dd>{health.disksOk} of {health.disksTotal} drives passing their checks</dd>
+                </>
+              )}
+              <dt>Public view</dt>
+              <dd>Private containers and addresses are hidden by the server.</dd>
+            </dl>
+            <a className="hx-link" href="#/services">See site uptime</a>
+          </article>
         </section>
 
-        <div className="at-sec-head" id="status">
-          <h2>02 // System Status</h2>
-          <span className="at-sec-hint">{statusHint}</span>
-        </div>
-
-        <section className="at-term-panel" aria-label="Cluster status">
-          <div className="at-status-grid">
-            <div className="at-st-cell">
-              <span className="at-st-k">Nodes</span>
-              <span className="at-st-v">
-                <span className={`at-dot ${nodesState}`} aria-hidden="true" />
-                {nodesData ? `${nodesOnline} / ${nodes.length}` : '—'}
-              </span>
-              <span className="at-st-s">
-                {!nodesData
-                  ? nodesError ? 'Node probe offline' : 'Checking hosts…'
-                  : nodesOnline === nodes.length
-                    ? 'All Proxmox hosts up'
-                    : `${nodes.length - nodesOnline} host${nodes.length - nodesOnline === 1 ? '' : 's'} offline`}
-              </span>
+        {/* ---------- Play ---------- */}
+        <section className="hx-box hx-play" id="play" aria-labelledby="play-h">
+          <div className="hx-play-head">
+            <div>
+              <p className="hx-eyebrow">Play</p>
+              <h2 id="play-h" className="hx-h2">Arcade 2077</h2>
+              <p className="hx-muted">Eight cyberpunk games, a multiplayer card arena, and a Minecraft realm with friends.</p>
             </div>
-
-            <div className="at-st-cell">
-              <span className="at-st-k">Containers</span>
-              <span className="at-st-v">{stats ? `${runningGuests} up` : '—'}</span>
-              <span className="at-st-s">
-                {stats
-                  ? `CPU ${pct(stats.host.cpu)} · RAM ${bytes(stats.host.mem)}`
-                  : statsError ? 'Proxmox offline' : 'Checking cluster…'}
-              </span>
-            </div>
-
-            <div className="at-st-cell">
-              <span className="at-st-k">Backups</span>
-              <span className="at-st-v">Nightly</span>
-              <span className="at-st-s">{backupTimeSummary(mcData?.host.backupSchedule)}</span>
-            </div>
-
-            <div className="at-st-cell">
-              <span className="at-st-k">Minecraft</span>
-              <span className="at-st-v">
-                {mcServer
-                  ? mcServer.online
-                    ? `${mcServer.players.online} / ${mcServer.players.max}`
-                    : 'Offline'
-                  : '—'}
-              </span>
-              <span className="at-st-s">{mcJoin}</span>
+            <div className="hx-cta">
+              <a className="hx-pill" href="/game/">Play Arcade</a>
             </div>
           </div>
+          <div className="hx-list">
+            <Row href="/game/" title="Homelab Defender" desc="Arcade game" />
+            <Row href="/game/wildcard/" title="WILDCARD // 2077" desc="Multiplayer card game" />
+            <Row href="/game/nonogram/" title="Nonogram solver" desc="Puzzle tool" />
+            <Row
+              href="#/minecraft"
+              title="Minecraft Realm"
+              desc={mcJoin}
+              aside={mcServer
+                ? <LiveState state={mcServer.online ? 'up' : 'down'}>{mcServer.online ? `${mcServer.players.online} of ${mcServer.players.max} online` : 'Offline'}</LiveState>
+                : <LiveState state="idle">{mcError ? 'Unavailable' : 'Checking'}</LiveState>}
+            />
+          </div>
+          <button type="button" className="hx-pill ghost hx-copy" onClick={copyAddress} aria-live="polite">
+            {copied ? 'Copied' : `Copy Minecraft address: ${mcJoin}`}
+          </button>
+        </section>
 
-          <div className="at-nodes-grid">
-            {shownNodes.map((n) => {
-              const dotCls = !nodesData ? 'idle' : n.online ? 'ok' : 'down';
-              return (
-                <div className="at-node-cell" key={n.id}>
-                  <div className="at-node-head">
-                    <span className="at-node-name">{n.name}</span>
-                    <span className="at-node-ping">
-                      <span className={`at-dot ${dotCls}`} aria-hidden="true" />
-                      {!nodesData ? '…' : n.online ? `${Math.round(n.ms)} ms` : 'offline'}
-                    </span>
-                  </div>
-                  <p className="at-node-spec">{publicNodeSpec(n)}</p>
-                </div>
-              );
-            })}
+        {/* ---------- Apps ---------- */}
+        <section className="hx-box" id="apps" aria-labelledby="apps-h">
+          <p className="hx-eyebrow">Apps and tools</p>
+          <h2 id="apps-h" className="hx-h2">News, flights, poker, holograms</h2>
+          <div className="hx-list">
+            <Row href="/news/" title="News Reader" desc="Local news feed from RSS, stored in MongoDB." aside={svcState('news')} />
+            <Row href="/docker-avi/" title="Flight Monitor" desc="Live altitude, heading and attitude tracking." aside={svcState('flights')} />
+            <Row href="/codezi/" title="CodeZi" desc="Real-time poker, group games and leaderboards." aside={svcState('codezi')} />
+            <Row href="/holo/" title="FOLD // HOLO" desc="Head-tracked corner hologram built for foldable phones." />
+          </div>
+          <a className="hx-link" href="#/services">Browse every app and site</a>
+        </section>
+
+        {/* ---------- About ---------- */}
+        <section className="hx-about" id="about" aria-labelledby="about-h">
+          <p className="hx-eyebrow">About</p>
+          <h2 id="about-h">Built and run by Avraham, from home.</h2>
+          <p>The server behind this site sits at home, and this page reports on it. Projects and background live in the portfolio.</p>
+          <div className="hx-cta">
+            <a className="hx-pill ghost" href="/portfolio/">Open the portfolio</a>
+            <a className="hx-pill ghost" href="/portfolio/he/">בעברית</a>
           </div>
         </section>
 
-        <footer className="at-footer">
-          <span>
-            Avraham Arazi &middot; with Jacob Tarab &amp; Ariel Ahunov
-            {stats?.host.uptime ? ` · ${duration(stats.host.uptime)} uptime` : ''}
-          </span>
-          <nav className="at-foot-links" aria-label="Footer">
-            <a href="#/login">Owner Login</a>
-            <a href="#/minecraft">Minecraft</a>
-            <a href="#/topology">Topology</a>
-          </nav>
-        </footer>
-      </main>
-    </div>
+        {/* ---------- Owner / sign in ---------- */}
+        <section className="hx-box hx-owner" aria-labelledby="owner-h">
+          <div>
+            <p className="hx-eyebrow">Owner</p>
+            <h2 id="owner-h" className="hx-h3">Sign in</h2>
+            <p className="hx-muted">Owner, player and guest access. Players can save game progress.</p>
+          </div>
+          <a className="hx-pill" href="#/login">Sign in</a>
+        </section>
+      </div>
+    </PublicShell>
   );
 }
