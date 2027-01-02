@@ -91,6 +91,7 @@ export default function PublicHome({
   const { data: history, error: historyError } = usePoll<HistoryData>('./api/history?range=day', 60000);
   const { data: uptime, error: uptimeError } = usePoll<UptimeData>('./api/uptime?hours=168', 120000);
   const { data: services } = usePoll<ServicesData>('./api/services', 30000);
+  const { data: routeData } = usePoll<{ routes: { name: string; title: string }[] }>('./api/routes', 300000);
   const { data: health } = usePoll<HealthData>('./api/health', 120000);
 
   const [copied, setCopied] = useState(false);
@@ -159,7 +160,11 @@ export default function PublicHome({
       label: new Date(end - (6 - i) * day).toLocaleDateString(undefined, { weekday: 'short' }),
     }));
   }, [uptime]);
-  const siteRows = config.sites
+  // every public site the server reports uptime for: the fixed apps plus published extra sites (names from /api/routes)
+  const siteRows = [
+    ...config.sites.map((s) => ({ id: s.id, title: s.title })),
+    ...(routeData?.routes ?? []).map((r) => ({ id: `route:${r.name}`, title: r.title || r.name })),
+  ]
     .map((s) => ({ id: s.id, title: s.title, pct: uptime?.sites[s.id]?.pct ?? null, ms: uptime?.sites[s.id]?.ms ?? null }))
     .filter((s): s is { id: string; title: string; pct: number; ms: number | null } => s.pct != null);
   const sitePcts =Object.values(uptime?.sites ?? {}).map((s) => s.pct).filter((p): p is number => p != null);

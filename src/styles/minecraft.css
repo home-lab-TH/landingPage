@@ -190,11 +190,10 @@
 /* two columns sized to content: servers + guide on the left, host + nodes on the right */
 .mc-public .mc-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 18px; align-items: start; }
 .mc-public .mc-cols .mc-panel { margin-bottom: 0; }
-.mc-public .mc-infra { display: contents; }
-.mc-public .mc-p-servers { grid-column: 1; grid-row: 1; }
-.mc-public .mc-p-guide { grid-column: 1; grid-row: 2; }
-.mc-public .mc-p-host { grid-column: 2; grid-row: 1; }
-.mc-public .mc-p-nodes { grid-column: 2; grid-row: 2; }
+/* the right column is one tight stack spanning both rows, so it never stretches to the left column's height */
+.mc-public .mc-infra { display: flex; flex-direction: column; gap: 18px; grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+.mc-public .mc-p-servers { grid-column: 1; grid-row: 1; align-self: start; }
+.mc-public .mc-p-guide { grid-column: 1; grid-row: 2; align-self: start; }
 .mc-public .mc-grid { grid-template-columns: minmax(0, 1fr); }
 .mc-public .mc-join { flex-wrap: wrap; }
 .mc-public .mc-join-addr { flex: 1 1 200px; }
@@ -227,7 +226,7 @@
 .mc-public .mc-error { color: var(--mc-red); }
 @media (max-width: 900px) {
   .mc-public .mc-cols { grid-template-columns: minmax(0, 1fr); }
-  .mc-public .mc-p-servers, .mc-public .mc-p-guide, .mc-public .mc-p-host, .mc-public .mc-p-nodes { grid-column: auto; grid-row: auto; }
+  .mc-public .mc-p-servers, .mc-public .mc-p-guide, .mc-public .mc-infra { grid-column: auto; grid-row: auto; }
 }
 @media (max-width: 720px) {
   .mc-public .mc-hero-join .mc-join-addr { flex: 0 0 auto; }

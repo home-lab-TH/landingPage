@@ -48,8 +48,9 @@ const LINES: [number, number, number, number][] = (() => {
   POINTS.forEach((p, i) => {
     POINTS
       .map((q, j) => ({ j, d: Math.hypot(p[0] - q[0], p[1] - q[1]) }))
-      .filter((o) => o.j !== i && o.d < 230)
+      .filter((o) => o.j !== i && o.d < 170)
       .sort((a, b) => a.d - b.d)
+      .filter((o, n) => n === 0 || o.d < 120)
       .slice(0, 2)
       .forEach((o) => {
         const key = i < o.j ? `${i}-${o.j}` : `${o.j}-${i}`;
@@ -149,7 +150,7 @@ export function SkyHero({ pulse, children, className = '' }: { pulse: boolean; c
     <section ref={heroRef} className={`hx-hero ${running ? '' : 'is-still'} ${pulse ? 'is-pulse' : ''} ${className}`}>
       <div className="hx-sky" aria-hidden="true">
         <svg ref={svgRef} viewBox="0 0 1600 520" preserveAspectRatio="xMidYMid slice" focusable="false">
-          <g className="hx-lines" stroke="#BEC8EB" strokeOpacity=".11" strokeWidth="1">
+          <g className="hx-lines" stroke="#BEC8EB" strokeOpacity=".09" strokeWidth="1">
             {LINES.map((l, i) => <line key={i} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} vectorEffect="non-scaling-stroke" />)}
           </g>
           <g className="hx-pts">
