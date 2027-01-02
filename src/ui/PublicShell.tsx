@@ -27,14 +27,6 @@ const BOTTOM: { id: NavId | 'signin'; label: string; href: string }[] = [
 ];
 
 /* ---------- constellation: same sparse, wide field as the portfolio hero (1600 x 520) ---------- */
-const LINES: [number, number, number, number][] = [
-  [167, 354, 682, 402], [1469, 367, 963, 10], [1497, 28, 963, 10], [319, 312, 857, 182], [852, 231, 316, 13],
-  [1014, 6, 1535, 253], [82, 97, 597, 132], [888, 175, 1436, 313], [963, 10, 425, 289], [316, 13, 857, 182],
-  [1154, 40, 597, 132], [1056, 33, 525, 203], [24, 34, 547, 121], [1398, 105, 857, 182], [73, 326, 597, 132],
-  [787, 80, 1312, 470], [1310, 203, 761, 96], [141, 243, 761, 96], [886, 90, 1417, 1], [857, 182, 1379, 366],
-  [59, 376, 597, 132], [1379, 366, 761, 96], [270, 357, 761, 96], [21, 214, 547, 121], [1417, 1, 761, 96],
-  [547, 121, 1079, 86], [1142, 149, 157, 311],
-];
 const POINTS: [number, number, number][] = [
   [167, 354, 1.09], [1246, 220, 1.38], [1469, 367, 1.36], [1199, 267, 0.72], [1497, 28, 1.26], [277, 13, 1.35],
   [319, 312, 0.64], [630, 385, 0.74], [852, 231, 0.97], [87, 10, 0.8], [1014, 6, 0.86], [1192, 6, 1.39],
@@ -47,6 +39,27 @@ const POINTS: [number, number, number][] = [
   [1417, 1, 1.01], [761, 96, 0.85], [547, 121, 0.59], [1079, 86, 0.82], [1142, 149, 0.56], [157, 311, 0.75],
 ];
 const AMBER_INDEX = 17;
+
+// Links join near neighbours only (each point to its 2 closest within 230 units), so the field reads as a calm
+// constellation, not a wireframe of long crossing diagonals.
+const LINES: [number, number, number, number][] = (() => {
+  const seen = new Set<string>();
+  const out: [number, number, number, number][] = [];
+  POINTS.forEach((p, i) => {
+    POINTS
+      .map((q, j) => ({ j, d: Math.hypot(p[0] - q[0], p[1] - q[1]) }))
+      .filter((o) => o.j !== i && o.d < 230)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 2)
+      .forEach((o) => {
+        const key = i < o.j ? `${i}-${o.j}` : `${o.j}-${i}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push([p[0], p[1], POINTS[o.j][0], POINTS[o.j][1]]);
+      });
+  });
+  return out;
+})();
 
 const useMedia = (query: string): boolean => {
   const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
@@ -136,13 +149,13 @@ export function SkyHero({ pulse, children, className = '' }: { pulse: boolean; c
     <section ref={heroRef} className={`hx-hero ${running ? '' : 'is-still'} ${pulse ? 'is-pulse' : ''} ${className}`}>
       <div className="hx-sky" aria-hidden="true">
         <svg ref={svgRef} viewBox="0 0 1600 520" preserveAspectRatio="xMidYMid slice" focusable="false">
-          <g className="hx-lines" stroke="#BEC8EB" strokeOpacity=".16" strokeWidth="1">
+          <g className="hx-lines" stroke="#BEC8EB" strokeOpacity=".11" strokeWidth="1">
             {LINES.map((l, i) => <line key={i} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} vectorEffect="non-scaling-stroke" />)}
           </g>
           <g className="hx-pts">
             {POINTS.map((p, i) => i === AMBER_INDEX
               ? <circle key={i} cx={p[0]} cy={p[1]} r={p[2] * boost} fill="#D9A441" fillOpacity=".95" />
-              : <circle key={i} cx={p[0]} cy={p[1]} r={p[2] * boost} fill="#EDEBE6" fillOpacity={(0.3 + (i % 5) * 0.07 + 0.08).toFixed(2)} />)}
+              : <circle key={i} cx={p[0]} cy={p[1]} r={Math.max(p[2], 0.9) * 1.2 * boost} fill="#EDEBE6" fillOpacity={(0.5 + (i % 5) * 0.08).toFixed(2)} />)}
           </g>
           <circle className="hx-ring" cx={ax} cy={ay} r="3" fill="none" stroke="#D9A441" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
           <path d="M-10,505 C480,468 992,489 1610,468" fill="none" stroke="#D9A441" strokeWidth="1.2" strokeOpacity=".42" vectorEffect="non-scaling-stroke" />

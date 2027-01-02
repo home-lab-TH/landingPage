@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { PublicShell, SkyHero } from '../ui/PublicShell';
 import { bytes, copyText, duration, formatAgo, pct, usePoll } from '../lib';
+import config from '../config/services.json';
 import type { MinecraftData, NodesData, SiteState, Stats } from '../lib';
 
 /* Public home: a short teaser page. Every number comes from a real public endpoint.
@@ -17,34 +18,19 @@ type HealthData = { at: string; disksOk: number; disksTotal: number };
 
 /* ---------- small pieces ---------- */
 
-function useInView<T extends Element>() {
-  const ref = useRef<T>(null);
-  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || seen) return undefined;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); }
-    }, { threshold: 0.2 });
-    io.observe(el);
-    // safety net: never leave a graph blank if the browser never reports it as visible
-    const fallback = window.setTimeout(() => setSeen(true), 2500);
-    return () => { io.disconnect(); window.clearTimeout(fallback); };
-  }, [seen]);
-  return [ref, seen] as const;
-}
-
-/** Line graph of real samples. Draws itself once when it scrolls into view. */
+/** Line graph of real samples: amber line, soft fill, baseline and a mid grid line. Always visible (the CSS fades it in). */
 function Spark({ values, label }: { values: number[]; label: string }) {
-  const [ref, seen] = useInView<SVGSVGElement>();
   if (values.length < 2) return <div className="hx-spark-empty">No samples yet</div>;
-  const top = Math.max(...values, 0.0001);
+  const top = Math.max(...values, 0.0001) * 1.15;
   const w = 300;
-  const h = 56;
-  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 4 - (v / top) * (h - 10)).toFixed(1)}`).join(' ');
+  const h = 64;
+  const y = (v: number) => (h - 3 - (v / top) * (h - 8)).toFixed(1);
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${y(v)}`).join(' ');
   return (
-    <svg ref={ref} className={`hx-spark ${seen ? 'in' : ''}`} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={label}>
-      <line x1="0" y1={h - 1} x2={w} y2={h - 1} stroke="rgba(255,255,255,.09)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+    <svg className="hx-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img" aria-label={label}>
+      <line x1="0" y1={h / 2} x2={w} y2={h / 2} stroke="rgba(255,255,255,.08)" strokeWidth="1" strokeDasharray="3 5" vectorEffect="non-scaling-stroke" />
+      <line x1="0" y1={h - 1} x2={w} y2={h - 1} stroke="rgba(255,255,255,.18)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      <polygon points={`0,${h - 1} ${pts} ${w},${h - 1}`} fill="#D9A441" fillOpacity=".16" />
       <polyline points={pts} fill="none" stroke="#D9A441" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -61,12 +47,15 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 function Metric({ name, now, note, values, label }: { name: string; now: string; note: string; values: number[]; label: string }) {
   return (
     <div className="hx-metric">
-      <div className="hx-metric-head">
+      <div className="hx-metric-text">
         <span className="hx-k">{name}</span>
         <span className="hx-num">{now}</span>
+        <p className="hx-small">{note}</p>
       </div>
-      <Spark values={values} label={label} />
-      <p className="hx-small">{note}</p>
+      <div className="hx-metric-chart">
+        <Spark values={values} label={label} />
+        <div className="hx-axis" aria-hidden="true"><span>24 h ago</span><span>now</span></div>
+      </div>
     </div>
   );
 }
@@ -83,6 +72,7 @@ function Row({ href, title, desc, aside, external }: { href: string; title: stri
         <span className="hx-row-desc">{desc}</span>
       </span>
       {aside && <span className="hx-row-aside">{aside}</span>}
+      <span className="hx-chev" aria-hidden="true">{external ? '↗' : '→'}</span>
     </a>
   );
 }
@@ -169,7 +159,10 @@ export default function PublicHome({
       label: new Date(end - (6 - i) * day).toLocaleDateString(undefined, { weekday: 'short' }),
     }));
   }, [uptime]);
-  const sitePcts = Object.values(uptime?.sites ?? {}).map((s) => s.pct).filter((p): p is number => p != null);
+  const siteRows = config.sites
+    .map((s) => ({ id: s.id, title: s.title, pct: uptime?.sites[s.id]?.pct ?? null, ms: uptime?.sites[s.id]?.ms ?? null }))
+    .filter((s): s is { id: string; title: string; pct: number; ms: number | null } => s.pct != null);
+  const sitePcts =Object.values(uptime?.sites ?? {}).map((s) => s.pct).filter((p): p is number => p != null);
   const uptimeAvg = sitePcts.length ? avg(sitePcts) : null;
 
   const latestAt = [stats?.at, nodesData?.updatedAt, mcData?.updatedAt, services?.at]
@@ -237,7 +230,7 @@ export default function PublicHome({
           <a className="hx-pill" href="#/services">See server status</a>
           <a className="hx-pill ghost" href="/game/">Play a game</a>
         </div>
-        <p className="hx-live">{liveLine}</p>
+        <p className="hx-live"><i className={`hx-livedot ${allFailed ? 'down' : nothingYet ? 'idle' : isOk ? 'up' : 'down'}`} aria-hidden="true" />{liveLine}</p>
       </SkyHero>
 
       <div className="hx-wrap">
@@ -305,16 +298,19 @@ export default function PublicHome({
               !uptimeError && <p className="hx-note">Uptime history starts filling in after the first day of checks.</p>
             )}
 
-            <dl className="hx-facts">
-              {health && health.disksTotal > 0 && (
-                <>
-                  <dt>Drive health</dt>
-                  <dd>{health.disksOk} of {health.disksTotal} drives passing their checks</dd>
-                </>
-              )}
-              <dt>Public view</dt>
-              <dd>Private containers and addresses are hidden by the server.</dd>
-            </dl>
+            {siteRows.length > 0 && (
+              <ul className="hx-sitelist" aria-label="Uptime per site, last 7 days">
+                {siteRows.map((s) => (
+                  <li key={s.id}>
+                    <span>{s.title}</span>
+                    <span className="hx-sitelist-num">{s.pct.toFixed(1)}%{s.ms != null ? ` · ${s.ms} ms` : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {health && health.disksTotal > 0 && (
+              <p className="hx-facts-line"><span>Drive health</span><span>{health.disksOk} of {health.disksTotal} drives passing their checks</span></p>
+            )}
             <a className="hx-link" href="#/services">See site uptime</a>
           </article>
         </section>
@@ -345,7 +341,7 @@ export default function PublicHome({
             />
           </div>
           <button type="button" className="hx-pill ghost hx-copy" onClick={copyAddress} aria-live="polite">
-            {copied ? 'Copied' : `Copy Minecraft address: ${mcJoin}`}
+            {copied ? 'Copied' : 'Copy address'}
           </button>
         </section>
 

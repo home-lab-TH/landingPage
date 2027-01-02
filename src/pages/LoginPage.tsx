@@ -678,6 +678,8 @@ export default function LoginPage({
           <a href="#/">Home</a>
           <a href="#/services">Status</a>
           <a href="/game/">Play</a>
+          <a href="#/apps">Apps</a>
+          <a href="#/about">About</a>
           <a href="#/login">Owner</a>
           {!user && <a href="#/login" aria-current="page">Sign in</a>}
         </nav>
@@ -707,6 +709,7 @@ export default function LoginPage({
         <a href="#/">Home</a>
         <a href="#/services">Status</a>
         <a href="/game/">Play</a>
+        <a href="#/apps">Apps</a>
         <a href="#/login" aria-current="page">{user ? 'Account' : 'Sign in'}</a>
       </nav>
     </div>

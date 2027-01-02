@@ -187,9 +187,18 @@
 .mc-public .mc-panel-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
 .mc-public .mc-panel h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
 .mc-public .mc-sub { font-family: inherit; font-size: 13px; }
-.mc-public .mc-infra { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
-.mc-public .mc-infra .mc-panel { margin-bottom: 0; }
-.mc-public .mc-infra { margin-bottom: 18px; }
+/* two columns sized to content: servers + guide on the left, host + nodes on the right */
+.mc-public .mc-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 18px; align-items: start; }
+.mc-public .mc-cols .mc-panel { margin-bottom: 0; }
+.mc-public .mc-infra { display: contents; }
+.mc-public .mc-p-servers { grid-column: 1; grid-row: 1; }
+.mc-public .mc-p-guide { grid-column: 1; grid-row: 2; }
+.mc-public .mc-p-host { grid-column: 2; grid-row: 1; }
+.mc-public .mc-p-nodes { grid-column: 2; grid-row: 2; }
+.mc-public .mc-grid { grid-template-columns: minmax(0, 1fr); }
+.mc-public .mc-join { flex-wrap: wrap; }
+.mc-public .mc-join-addr { flex: 1 1 200px; }
+.mc-public .mc-join code { white-space: normal; overflow: visible; text-overflow: clip; }
 .mc-public .mc-card, .mc-public .mc-join, .mc-public .mc-node, .mc-public .mc-steps li { border-radius: 12px; }
 .mc-public .mc-badge, .mc-public .mc-status, .mc-public .mc-player { border-radius: 999px; }
 .mc-public .mc-block, .mc-public .mc-head { border-radius: 6px; }
@@ -216,8 +225,13 @@
 .mc-public .mc-live { margin-top: .5em; }
 .mc-public .mc-updated { color: var(--fg-2); }
 .mc-public .mc-error { color: var(--mc-red); }
-@media (max-width: 900px) { .mc-public .mc-infra { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .mc-public .mc-cols { grid-template-columns: minmax(0, 1fr); }
+  .mc-public .mc-p-servers, .mc-public .mc-p-guide, .mc-public .mc-p-host, .mc-public .mc-p-nodes { grid-column: auto; grid-row: auto; }
+}
 @media (max-width: 720px) {
+  .mc-public .mc-hero-join .mc-join-addr { flex: 0 0 auto; }
+  .mc-public .mc-join-addr { flex: 0 0 auto; }
   .mc-public .mc-panel { padding: 16px; }
   .mc-public .mc-hero-join { flex-direction: column; align-items: stretch; padding: 14px; }
   .mc-public .mc-hero-join .mc-btn { width: 100%; }

@@ -48,6 +48,9 @@
 @keyframes v3-drift { from { transform: translate(0, 0); } to { transform: translate(10px, -7px); } }
 
 .v3 > header, .v3 > main, .v3 > footer, .v3 > .v3-bottomnav { position: relative; z-index: 1; }
+/* the rule above would win over .v3-nav / .v3-bottomnav by specificity and stop them sticking */
+.v3 > header.v3-nav { position: sticky; }
+@media (max-width: 720px) { .v3 > nav.v3-bottomnav { position: sticky; } }
 
 /* Sticky nav shell */
 .v3-nav { position: sticky; top: 0; z-index: 5 !important; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 28px; background: var(--v3-bg); border-bottom: 1px solid var(--v3-line); }

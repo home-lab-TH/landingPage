@@ -114,7 +114,13 @@ function ServerCard({ s, legacy }: { s: MinecraftServer; legacy: boolean }) {
             ))}
           </div>
         ) : (
-          <p className="mc-empty">{s.online ? 'Nobody online. Be the first to join.' : 'Players unavailable while offline.'}</p>
+          <p className="mc-empty">
+            {!s.online
+              ? 'Players unavailable while offline.'
+              : online === 0
+                ? 'Nobody online. Be the first to join.'
+                : legacy ? 'Player names are not listed.' : 'Player names are hidden while signed out.'}
+          </p>
         )}
       </div>
 
@@ -203,9 +209,9 @@ export default function Minecraft({ query = '', variant = 'app' }: { query?: str
         </section>
       )}
 
-      <div className={isPublic ? 'hx-wrap mc-wrap' : ''}>
+      <div className={isPublic ? 'hx-wrap mc-wrap mc-cols' : ''}>
         {/* ---------- Servers ---------- */}
-        <section className={`${L('panel')} mc-panel`}>
+        <section className={`${L('panel')} mc-panel mc-p-servers`}>
           <div className={`${L('panel-head')} mc-panel-head`}>
             <h2><Icon name="box" />Live Servers</h2>
             <span className="muted mc-sub">{data ? `${shown.length} of ${servers.length} shown · refreshes every 10s` : 'Loading…'}</span>
@@ -220,7 +226,7 @@ export default function Minecraft({ query = '', variant = 'app' }: { query?: str
 
         {/* ---------- Infrastructure ---------- */}
         <div className={`${L('grid-2')} mc-infra`}>
-          <section className={`${L('panel')} mc-panel`}>
+          <section className={`${L('panel')} mc-panel mc-p-host`}>
             <div className={`${L('panel-head')} mc-panel-head`}>
               <h2><Icon name="server" />CT {host?.ct ?? 200} Host &amp; Crafty</h2>
               <span className={`${L('pill')} mc-pill ${host ? (host.craftyUp ? 'up' : 'down') : ''}`}><i />Crafty {host ? (host.craftyUp ? 'online' : 'offline') : '…'}</span>
@@ -241,7 +247,7 @@ export default function Minecraft({ query = '', variant = 'app' }: { query?: str
             )}
           </section>
 
-          <section className={`${L('panel')} mc-panel`}>
+          <section className={`${L('panel')} mc-panel mc-p-nodes`}>
             <div className={`${L('panel-head')} mc-panel-head`}>
               <h2><Icon name="grid" />Proxmox Nodes</h2>
               <span className="muted mc-sub">{nodes.length ? `${nodes.filter((n) => n.online).length}/${nodes.length} up` : nodesError ? 'unavailable' : 'Loading…'}</span>
@@ -266,7 +272,7 @@ export default function Minecraft({ query = '', variant = 'app' }: { query?: str
         </div>
 
         {/* ---------- Quick join guide ---------- */}
-        <section className={`${L('panel')} mc-panel mc-guide`}>
+        <section className={`${L('panel')} mc-panel mc-guide mc-p-guide`}>
           <button type="button" className="mc-guide-toggle" onClick={() => setGuideOpen((o) => !o)} aria-expanded={guideOpen}>
             <h2><Icon name="spark" />Quick Join Guide</h2>
             <Icon name="chevron" className={`icon mc-chev ${guideOpen ? 'open' : ''}`} />
