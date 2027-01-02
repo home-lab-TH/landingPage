@@ -284,8 +284,8 @@ export default function Overview({ query, stats, statsError, sites, pass, user =
               <p className="node-role">{n.role}</p>
               <p className="node-specs muted">{n.specs}</p>
               <div className="node-foot">
-                <code className="mono dim">{n.ip}:{n.port || 8006}</code>
-                <a className="link" href={n.url} target="_blank" rel="noreferrer">Proxmox UI ↗</a>
+                {n.ip && <code className="mono dim">{n.ip}:{n.port || 8006}</code>}
+                {n.url && <a className="link" href={n.url} target="_blank" rel="noreferrer">Proxmox UI ↗</a>}
               </div>
             </article>
           ))}

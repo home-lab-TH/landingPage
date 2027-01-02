@@ -109,10 +109,10 @@ type Disk = { dev: string; model: string; size_gb?: number; passed?: boolean | n
 const tempClass = (c: number, crit: number | null) => (c >= (crit ? crit - 5 : 85) ? 'crit' : c >= (crit ? crit - 20 : 70) ? 'warn' : 'ok');
 
 export function HealthPanel({ pass }: { pass: string }) {
-  const [h, setH] = useState<{ temps: Temp[]; disks: Disk[]; at: string } | null>(null);
+  const [h, setH] = useState<{ temps: Temp[]; disks: Disk[]; disksOk?: number; disksTotal?: number; at: string } | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    const load = () => fetch('./api/health', { credentials: 'same-origin', headers: authHeaders(pass) }).then(async (r) => { const b = await r.json(); if (!r.ok) throw new Error(b.message); setH({ temps: Array.isArray(b.temps) ? b.temps : [], disks: Array.isArray(b.disks) ? b.disks : [], at: b.at ?? '' }); setError(''); }).catch((e: Error) => setError(e.message));
+    const load = () => fetch('./api/health', { credentials: 'same-origin', headers: authHeaders(pass) }).then(async (r) => { const b = await r.json(); if (!r.ok) throw new Error(b.message); setH({ temps: Array.isArray(b.temps) ? b.temps : [], disks: Array.isArray(b.disks) ? b.disks : [], disksOk: b.disksOk, disksTotal: b.disksTotal, at: b.at ?? '' }); setError(''); }).catch((e: Error) => setError(e.message));
     void load();
     const t = window.setInterval(() => void load(), 60000);
     return () => window.clearInterval(t);
@@ -129,6 +129,7 @@ export function HealthPanel({ pass }: { pass: string }) {
           <div className="temps">{(h.temps.length ? h.temps : []).slice(0, 12).map((t, i) => (
             <span key={i} className={`temp-pill ${tempClass(t.c, t.crit)}`} title={`${t.chip} ${t.label}${t.crit ? `, limit ${t.crit}°C` : ''}`}><b>{t.c.toFixed(0)}°</b>{t.label.replace(/^temp\d+$/, t.chip)}</span>
           ))}{!h.temps.length && <span className="muted">No temperature sensors found.</span>}</div>
+          {h.disksTotal != null && <p className="muted">{h.disksOk} of {h.disksTotal} disks healthy.</p>}
           <ul className="disks">{h.disks.map((d) => {
             const bad = d.passed === false || (d.reallocated ?? 0) > 0 || (d.pending ?? 0) > 0 || (d.uncorrectable ?? 0) > 0 || (d.media_errors ?? 0) > 0;
             return (

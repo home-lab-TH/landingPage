@@ -151,9 +151,9 @@ export default function Pve3({ query = '' }: { query?: string }) {
       ? `PVE3 Online · ${coreUp}/${coreDashboards.length} Core Dashboards Up · Ollama ${ollama?.busy ? 'Active' : 'Idle (Free)'}`
       : 'PVE3 Offline or Booted into Windows';
 
-  const webuiUrl = `https://${data?.node.tsHost ?? 'pve3.bluebuck-tailor.ts.net'}`;
+  const webuiUrl = data ? `https://${data.node.tsHost}` : '';
   const kumaUrl = `${webuiUrl}:8443`;
-  const pve3UiUrl = `https://${data?.node.ip ?? '100.125.47.108'}:8006`;
+  const pve3UiUrl = `https://${data?.node.ip ?? ''}:8006`;
 
   return (
     <div className="pve3-page">
@@ -161,7 +161,7 @@ export default function Pve3({ query = '' }: { query?: string }) {
         <div className="pve3-hero-grid" aria-hidden="true" />
         <div className="pve3-hero-body">
           <p className="eyebrow pve3-eyebrow">
-            <Icon name="cube" className="icon-xs" />PVE3 Office AI &amp; Lab Node · Tailscale {data?.node.ip ?? '100.125.47.108'}
+            <Icon name="cube" className="icon-xs" />PVE3 Office AI &amp; Lab Node · Tailscale {data?.node.ip ?? ''}
           </p>
           <h1 className="pve3-headline">
             <span className={`pve3-live ${heroState}`} aria-hidden="true" />
@@ -186,7 +186,7 @@ export default function Pve3({ query = '' }: { query?: string }) {
             <a className="btn" href={pve3UiUrl} target="_blank" rel="noreferrer">
               <Icon name="server" />PVE3 Proxmox <span className="pve3-tag">:8006</span>
             </a>
-            <CopyButton text={data?.node.ip ?? '100.125.47.108'} label="Copy PVE3 IP" />
+            <CopyButton text={data?.node.ip ?? ''} label="Copy PVE3 IP" />
           </div>
         </div>
       </section>
@@ -238,8 +238,8 @@ export default function Pve3({ query = '' }: { query?: string }) {
           </ul>
           <dl className="pve3-facts">
             <dt>Hardware</dt><dd>{data?.node.specs ?? 'Lenovo ThinkCentre i7-14700 (28 threads) · 16 GB RAM · 500 GB SSD'}</dd>
-            <dt>Network</dt><dd className="mono">{data?.node.network ?? 'vmbr1 10.30.0.1/24 · Tailscale 100.125.47.108'}</dd>
-            <dt>Backups</dt><dd>{data?.node.backupSchedule ?? 'Nightly 02:30 (CT 302 + CT 303) → server:/mnt/backup2/pve3'}</dd>
+            <dt>Network</dt><dd className="mono">{data?.node.network ?? '–'}</dd>
+            <dt>Backups</dt><dd>{data?.node.backupSchedule ?? '–'}</dd>
             <dt>Dual-Boot</dt><dd>{data?.node.dualBoot ?? 'Proxmox default · Telegram /windows yes reboots into Windows once'}</dd>
           </dl>
         </section>
@@ -280,7 +280,7 @@ export default function Pve3({ query = '' }: { query?: string }) {
             </p>
           )}
           <dl className="pve3-facts">
-            <dt>Endpoint</dt><dd className="mono">http://{data?.node.ip ?? '100.125.47.108'}:11434</dd>
+            <dt>Endpoint</dt><dd className="mono">http://{data?.node.ip ?? ''}:11434</dd>
             <dt>RAM Policy</dt><dd>MAX_LOADED_MODELS=1 · 30m keep-alive · ~9–16 tok/s CPU inference</dd>
             <dt>Lab Target</dt><dd>CT 303 (<code>ssh pve3-lab</code>, reset anytime with <code>lab-reset</code>)</dd>
           </dl>

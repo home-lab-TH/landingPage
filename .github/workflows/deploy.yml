@@ -31,6 +31,7 @@ jobs:
             server.js
             auth-store.js
             game-results.js
+            public-view.js
             src/config/services.json
             package.json
             package-lock.json

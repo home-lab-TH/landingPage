@@ -135,7 +135,7 @@ export default function Topology({ stats, pass }: { stats: Stats | null; pass: s
               <p className="eyebrow">{sel.kind === 'edge' ? 'Entry point' : sel.kind === 'proxy' ? 'Reverse proxy' : sel.kind === 'db' ? 'Database' : 'Service'}{pass && sel.kind !== 'edge' ? ` · ${sel.sub}` : ''}</p>
               <h2>{sel.label}</h2>
               {sel.kind === 'edge' ? (
-                <p className="muted">Public traffic arrives over Tailscale Funnel at central-proxy.bluebuck-tailor.ts.net and is routed by nginx on CT 101.</p>
+                <p className="muted">Public traffic arrives through Cloudflare Tunnel and Tailscale Funnel and is routed by nginx on CT 101.</p>
               ) : g && (
                 <>
                   <p className="status-line"><span className={`pill ${g.status === 'running' ? 'ok' : 'bad'}`}><span aria-hidden="true">●</span> {g.status === 'running' ? 'Running' : g.status}</span>

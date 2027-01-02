@@ -175,6 +175,12 @@
       "icon": "PX"
     },
     {
+      "title": "Terminal",
+      "description": "Web shell on agents-hub (Tailscale on)",
+      "url": "http://100.87.8.65:7681",
+      "icon": "TT"
+    },
+    {
       "title": "homelab-ops",
       "description": "Map, scripts and Gemini tasks",
       "url": "https://github.com/lakylaky963/homelab-ops",

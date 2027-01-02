@@ -2,7 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import PublicHome from './pages/PublicHome';
 import { CommandBar } from './ui/CommandBar';
 import config from './config/services.json';
-import {
+import { apiJson, applyConfig,
   AVATAR_GLYPH,
   Dot,
   Icon,
@@ -257,6 +257,17 @@ export function App() {
   const canRunUpdates = Boolean(pass) && allowed('run_updates');
   const overviewPass = pass && (allowed('view_private') || allowed('manage_containers')) ? pass : '';
 
+  const seesPrivate = Boolean(pass) && allowed('view_private');
+  const [, setConfigVersion] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    window.dispatchEvent(new Event('homelab-auth'));
+    const show = (next?: typeof config) => { if (alive) { applyConfig(next); setConfigVersion((v) => v + 1); } };
+    if (seesPrivate) apiJson<typeof config>('./api/registry', {}, pass).then(show).catch(() => undefined);
+    else show();
+    return () => { alive = false; };
+  }, [seesPrivate, pass]);
+
   const navGroups = useMemo<NavGroup[]>(
     () => NAV_GROUPS.map((g) => ({
       ...g,
@@ -451,9 +462,9 @@ export function App() {
         <Suspense fallback={<p className="muted loading">Loading…</p>}>
           {page === 'overview' && <Overview query={q} stats={stats} statsError={statsError} sites={sites} pass={overviewPass} user={user} />}
           {page === 'services' && <Services query={q} sites={sites} />}
-          {page === 'pve3' && <Pve3 query={q} />}
+          {page === 'pve3' && (!pass ? <Locked title="PVE3 & Local" text="Sign in to open the private dashboards." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !seesPrivate ? <InsufficientPrivilege title="PVE3 & Local" privilege="view_private" user={user} /> : <Pve3 query={q} />)}
           {page === 'minecraft' && <Minecraft query={q} />}
-          {page === 'topology' && <Topology stats={stats} pass={overviewPass} />}
+          {page === 'topology' && (!pass ? <Locked title="Topology" text="Sign in to see how the containers are connected." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !seesPrivate ? <InsufficientPrivilege title="Topology" privilege="view_private" user={user} /> : <Topology stats={stats} pass={overviewPass} />)}
           {page === 'sites' && (pass && !allowed('manage_sites') ? <InsufficientPrivilege title="Sites" privilege="manage_sites" user={user} /> : <Sites query={q} routes={routeData?.routes ?? []} sites={sites} pass={pass} user={user} onLogin={handleLogin} />)}
           {page === 'notes' && (pass && !allowed('manage_notes') ? <InsufficientPrivilege title="Notes" privilege="manage_notes" user={user} /> : <NotesPage query={q} pass={pass} onLogin={handleLogin} />)}
           {page === 'updates' && (!pass ? <Locked title="Updates" text="Sign in to check and install updates." needsBootstrap={authMeta.ready ? authMeta.needsBootstrap : undefined} allowLegacyPassword={authMeta.ready ? authMeta.allowLegacyPassword : undefined} onLogin={handleLogin} /> : !allowed('run_updates') ? <InsufficientPrivilege title="Updates" privilege="run_updates" user={user} /> : <UpdatesPage pass={pass} />)}

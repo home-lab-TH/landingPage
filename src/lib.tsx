@@ -276,6 +276,18 @@ export const authHeaders = (pass?: string, extra?: Record<string, string>): Reco
   ...(pass && pass !== '__sso__' ? { 'x-dashboard-password': pass } : {}),
 });
 
+// The bundle only has the public part of services.json. After sign-in the server adds the rest, in place, so every page sees it.
+type Config = typeof config;
+const publicConfig = structuredClone(config);
+export function applyConfig(next: Config = publicConfig) {
+  for (const key of ['sites', 'members', 'links'] as const) (config[key] as unknown[]).splice(0, Infinity, ...next[key]);
+  for (const key of ['stacks', 'network'] as const) {
+    const target = config[key] as Record<string, unknown>;
+    for (const k of Object.keys(target)) delete target[k];
+    Object.assign(target, next[key]);
+  }
+}
+
 export async function apiJson<T>(url: string, init: RequestInit = {}, pass?: string): Promise<T> {
   const headers: Record<string, string> = {
     ...(init.body ? { 'Content-Type': 'application/json' } : {}),
@@ -697,7 +709,7 @@ export function usePoll<T>(url: string, ms: number) {
     let alive = true;
     const load = async () => {
       try {
-        const response = await fetch(url, { credentials: 'same-origin' });
+        const response = await fetch(url, { credentials: 'same-origin', headers: authHeaders(readPass()) });
         const body = await response.json();
         if (!alive) return;
         if (response.ok) { setData(body as T); setError(null); } else setError({ code: response.status, message: body.message ?? 'Request failed' });
@@ -707,7 +719,9 @@ export function usePoll<T>(url: string, ms: number) {
     };
     void load();
     const timer = window.setInterval(() => void load(), ms);
-    return () => { alive = false; window.clearInterval(timer); };
+    const onAuth = () => void load(); // signing in or out changes what the server sends
+    window.addEventListener('homelab-auth', onAuth);
+    return () => { alive = false; window.clearInterval(timer); window.removeEventListener('homelab-auth', onAuth); };
   }, [url, ms]);
   return { data, error };
 }

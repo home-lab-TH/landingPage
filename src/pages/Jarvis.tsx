@@ -1,3 +1,4 @@
+import config from '../config/services.json';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authHeaders } from '../lib';
 import type { HubData, HubTask, HubTaskDetail } from '../lib';
@@ -82,6 +83,7 @@ const ago = (iso: string | null) => {
 };
 
 export default function Jarvis({ pass }: { pass: string }) {
+  const terminal = config.links.find((l) => l.title === 'Terminal')?.url;
   const [status, setStatus] = useState<Status | null>(null);
   const [statusErr, setStatusErr] = useState('');
   const [tasks, setTasks] = useState<HubTask[]>([]);
@@ -160,7 +162,7 @@ export default function Jarvis({ pass }: { pass: string }) {
       <h3 className="jv-h">Skills</h3>
       <div className="jv-skills">
         {SKILLS.map((s) => <button key={s.id} type="button" className="jv-skill" onClick={() => run(s)}>{s.label}</button>)}
-        <a className="jv-skill ghost" href="http://100.87.8.65:7681" target="_blank" rel="noreferrer">Terminal ↗</a>
+        {terminal && <a className="jv-skill ghost" href={terminal} target="_blank" rel="noreferrer">Terminal ↗</a>}
       </div>
       {msg && <p className="jv-note" role="status">{msg}</p>}
 

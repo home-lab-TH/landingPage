@@ -3,13 +3,17 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { createApp } from './server.js';
 import { createAuthStore } from './auth-store.js';
+import { publicConfig } from './public-view.js';
 
-function getJson(url) {
+const PASS = 'test-main-password';
+process.env.DASHBOARD_PASSWORD = PASS;
+// signed in with the main password unless anonymous is set
+function getJson(url, { anonymous = false } = {}) {
   return new Promise((resolve, reject) => {
-    http.get(url, (res) => {
+    http.get(url, { headers: anonymous ? {} : { 'x-dashboard-password': PASS } }, (res) => {
       let raw = '';
       res.setEncoding('utf8');
       res.on('data', (c) => { raw += c; });
@@ -147,4 +151,50 @@ test('/api/minecraft exposes only Vanilla Paper on 25566 (bmc5 retired)', async 
     assert.equal(pingCalls.length, 1);
     assert.equal(pingCalls[0].port, 25566);
   });
+});
+
+const PRIVATE = /\b(?:10|100|192|172)\.\d+\.\d+\.\d+|ts\.net|:8006|crafty\.|jacob|ariel|backup2|SECRET/i;
+
+test('signed-out visitors get no addresses, admin links, container names or friends\' apps; signed-in owners do', async () => {
+  const env = { PROXMOX_URL: 'https://10.0.0.2:8006', PROXMOX_NODE: 'server', PROXMOX_READ_TOKEN_ID: 'x', PROXMOX_READ_TOKEN_SECRET: 'y' };
+  const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  try {
+    await withServer({
+      pveImpl: async (p) => {
+        if (p.endsWith('/status')) return { cpu: 0.1, cpuinfo: { cpus: 12, model: 'i5' }, memory: { used: 1, total: 2 }, rootfs: {}, uptime: 5, pveversion: 'SECRET-version' };
+        if (p.endsWith('/lxc')) return [{ vmid: 102, name: 'jacobs-app', status: 'running' }, { vmid: 104, name: 'ariel-docker', status: 'running' }, { vmid: 105, name: 'SECRET-name', status: 'running' }];
+        if (p.endsWith('/storage')) return [{ active: 1, storage: 'backup2', type: 'dir' }];
+        return [];
+      },
+      tcpProbeImpl: async () => ({ online: true, ms: 1 }),
+      httpsHeadProbeImpl: async () => ({ online: true, ms: 9 }),
+      slpPingImpl: async () => ({ online: true, ms: 1, version: '1', players: { online: 1, max: 20, sample: [{ name: 'SECRET-player' }] }, motd: 'hi' }),
+      hostAgentImpl: async (_m, p) => (p === '/health' ? { at: 'now', temps: [], disks: [{ dev: '/dev/sda', serial: 'SECRET', passed: true }] } : { online: true, ms: 1, models: [], loaded: [] }),
+    }, async (base) => {
+      for (const route of ['stats', 'nodes', 'pve3', 'minecraft', 'health', 'uptime', 'services']) {
+        const pub = await getJson(`${base}/api/${route}`, { anonymous: true });
+        assert.equal(pub.status, 200, route);
+        assert.doesNotMatch(JSON.stringify(pub.body), PRIVATE, route);
+      }
+      const stats = (await getJson(`${base}/api/stats`, { anonymous: true })).body;
+      assert.deepEqual(stats.guests.map((g) => [g.id, g.status]), [[105, 'running']]);
+      for (const route of ['registry', 'history/guest/105']) assert.equal((await getJson(`${base}/api/${route}`, { anonymous: true })).status, 401, route);
+
+      const full = (await getJson(`${base}/api/stats`)).body;
+      assert.equal(full.guests.length, 3);
+      assert.equal(full.storage[0].name, 'backup2');
+      assert.equal((await getJson(`${base}/api/nodes`)).body.nodes[0].url, 'https://10.0.0.2:8006');
+      assert.ok((await getJson(`${base}/api/registry`)).body.network['105']);
+    });
+  } finally {
+    for (const [k, v] of Object.entries(before)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+});
+
+test('the public part of services.json has no addresses or friends\' apps', () => {
+  const full = JSON.parse(readFileSync(new URL('./src/config/services.json', import.meta.url), 'utf8'));
+  const pub = publicConfig(full);
+  assert.doesNotMatch(JSON.stringify(pub), PRIVATE);
+  assert.ok(pub.sites.length >= 4);
 });
